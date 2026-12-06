@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Schedule;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class ScheduleController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $schedules = Schedule::query()
+            ->with('uploader')
+            ->withCount('downloads')
+            ->when($request->filled('rombel'), fn ($query) => $query->where('rombel', 'like', '%'.$request->string('rombel')->toString().'%'))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('schedules.index', compact('schedules'));
+    }
+
+    public function create(): View
+    {
+        return view('schedules.create');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'rombel' => ['required', 'string', 'max:50'],
+            'title' => ['required', 'string', 'max:255'],
+            'file' => ['required', 'file', 'mimes:pdf,doc,docx,xlsx,xls,csv,ods', 'max:10240'],
+        ]);
+
+        $file = $request->file('file');
+        $data['file_path'] = $file->store('schedules', 'public');
+        $data['file_name'] = $file->getClientOriginalName();
+        $data['uploaded_by'] = $request->user()->id;
+
+        unset($data['file']);
+
+        Schedule::create($data);
+
+        return to_route('schedules.index')->with('success', 'Jadwal berhasil ditambahkan.');
+    }
+
+    public function edit(Schedule $schedule): View
+    {
+        return view('schedules.edit', compact('schedule'));
+    }
+
+    public function update(Request $request, Schedule $schedule): RedirectResponse
+    {
+        $data = $request->validate([
+            'rombel' => ['required', 'string', 'max:50'],
+            'title' => ['required', 'string', 'max:255'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,xlsx,xls,csv,ods', 'max:10240'],
+        ]);
+
+        if ($request->hasFile('file')) {
+            if ($schedule->file_path) {
+                Storage::disk('public')->delete($schedule->file_path);
+            }
+
+            $file = $request->file('file');
+            $data['file_path'] = $file->store('schedules', 'public');
+            $data['file_name'] = $file->getClientOriginalName();
+        }
+
+        unset($data['file']);
+
+        $schedule->update($data);
+
+        return to_route('schedules.index')->with('success', 'Jadwal berhasil diperbarui.');
+    }
+
+    public function download(Request $request, Schedule $schedule): StreamedResponse
+    {
+        abort_unless($schedule->file_path && Storage::disk('public')->exists($schedule->file_path), 404);
+
+        $schedule->downloads()->firstOrCreate(['user_id' => $request->user()->id]);
+
+        return Storage::disk('public')->download($schedule->file_path, $schedule->file_name);
+    }
+
+    public function destroy(Schedule $schedule): RedirectResponse
+    {
+        if ($schedule->file_path) {
+            Storage::disk('public')->delete($schedule->file_path);
+        }
+
+        $schedule->downloads()->delete();
+        $schedule->delete();
+
+        return to_route('schedules.index')->with('success', 'Jadwal berhasil dihapus.');
+    }
+}

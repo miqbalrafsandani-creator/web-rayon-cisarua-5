@@ -1,0 +1,644 @@
+import {
+    ArrowLeft,
+    Award,
+    BookOpen,
+    Briefcase,
+    Calendar,
+    CalendarCheck,
+    CalendarDays,
+    CalendarPlus,
+    Building2,
+    Check,
+    CircleAlert,
+    ClipboardList,
+    Clock,
+    Download,
+    Droplets,
+    Eye,
+    FileText,
+    GraduationCap,
+    History,
+    Image as ImageIcon,
+    Info,
+    KeyRound,
+    LayoutDashboard,
+    LogOut,
+    Mail,
+    MapPin,
+    Megaphone,
+    Paperclip,
+    Pencil,
+    Plus,
+    Printer,
+    Save,
+    Search,
+    ShieldCheck,
+    Sparkles,
+    Thermometer,
+    Trash2,
+    TriangleAlert,
+    Upload,
+    UserCheck,
+    UserPlus,
+    UserX,
+    Users,
+    X,
+    createIcons,
+} from 'lucide';
+
+const icons = {
+    ArrowLeft,
+    Award,
+    BookOpen,
+    Briefcase,
+    Calendar,
+    CalendarCheck,
+    CalendarDays,
+    CalendarPlus,
+    Building2,
+    Check,
+    CircleAlert,
+    ClipboardList,
+    Clock,
+    Download,
+    Droplets,
+    Eye,
+    FileText,
+    GraduationCap,
+    History,
+    ImageIcon,
+    Info,
+    KeyRound,
+    LayoutDashboard,
+    LogOut,
+    Mail,
+    MapPin,
+    Megaphone,
+    Paperclip,
+    Pencil,
+    Plus,
+    Printer,
+    Save,
+    Search,
+    ShieldCheck,
+    Sparkles,
+    Thermometer,
+    Trash2,
+    TriangleAlert,
+    Upload,
+    UserCheck,
+    UserPlus,
+    UserX,
+    Users,
+    X,
+};
+
+function renderIcons() {
+    createIcons({
+        icons,
+        attrs: {
+            'stroke-width': 1.75,
+            'aria-hidden': 'true',
+        },
+    });
+}
+
+/**
+ * Pilihan rombel pada form siswa mengikuti kelas dan jurusan terpilih.
+ */
+function initRombelBuilder() {
+    const classSelect = document.getElementById('class_level');
+    const majorSelect = document.getElementById('major');
+    const rombelSelect = document.getElementById('rombel');
+
+    if (!classSelect || !majorSelect || !rombelSelect) {
+        return;
+    }
+
+    const rombelPerClass = parseInt(rombelSelect.dataset.rombelPerClass || '6', 10);
+
+    function rebuild(reset) {
+        const level = classSelect.value;
+        const major = majorSelect.value;
+        const previous = reset ? '' : rombelSelect.value;
+
+        rombelSelect.innerHTML = '';
+
+        if (!level || !major) {
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Pilih kelas dan jurusan terlebih dahulu';
+            rombelSelect.append(placeholder);
+            rombelSelect.disabled = true;
+
+            return;
+        }
+
+        const blank = document.createElement('option');
+        blank.value = '';
+        blank.textContent = 'Pilih rombel';
+        rombelSelect.append(blank);
+
+        for (let i = 1; i <= rombelPerClass; i++) {
+            const value = `${major} ${level}-${i}`;
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            option.selected = value === previous;
+            rombelSelect.append(option);
+        }
+
+        rombelSelect.disabled = false;
+    }
+
+    classSelect.addEventListener('change', () => rebuild(true));
+    majorSelect.addEventListener('change', () => rebuild(true));
+
+    rebuild(false);
+}
+
+/**
+ * Pencarian siswa (autocomplete) pada halaman piket.
+ */
+function initStudentPicker(picker) {
+    const searchInput = picker.querySelector('[data-student-search]');
+    const hiddenInput = picker.querySelector('[data-student-id]');
+    const results = picker.querySelector('[data-student-results]');
+    const info = picker.querySelector('[data-student-info]');
+    const endpoint = picker.dataset.endpoint;
+
+    if (!searchInput || !hiddenInput || !results || !info || !endpoint) {
+        return;
+    }
+
+    let timer = null;
+    let controller = null;
+
+    function hideResults() {
+        results.classList.add('hidden');
+        results.innerHTML = '';
+    }
+
+    function showMessage(message) {
+        results.innerHTML = '';
+        const item = document.createElement('p');
+        item.className = 'px-3.5 py-2.5 text-sm text-muted';
+        item.textContent = message;
+        results.append(item);
+        results.classList.remove('hidden');
+    }
+
+    function selectStudent(student) {
+        hiddenInput.value = student.id;
+        searchInput.value = student.full_name;
+        info.textContent = 'NIS ' + student.nis + ' • ' + student.class_level + ' ' + student.major + ' • ' + student.rombel;
+        hideResults();
+    }
+
+    function render(students) {
+        results.innerHTML = '';
+
+        if (!students.length) {
+            showMessage('Siswa tidak ditemukan.');
+            return;
+        }
+
+        students.forEach(function (student) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'block w-full px-3.5 py-2.5 text-left text-sm text-ink transition hover:bg-brand-50';
+
+            const name = document.createElement('span');
+            name.className = 'font-medium';
+            name.textContent = student.full_name;
+
+            const detail = document.createElement('span');
+            detail.className = 'block text-xs text-muted';
+            detail.textContent = 'NIS ' + student.nis + ' • ' + student.rombel;
+
+            button.append(name, detail);
+            button.addEventListener('click', function () {
+                selectStudent(student);
+            });
+
+            results.append(button);
+        });
+
+        results.classList.remove('hidden');
+    }
+
+    function search() {
+        const keyword = searchInput.value.trim();
+
+        if (keyword === '') {
+            hideResults();
+            return;
+        }
+
+        if (controller) {
+            controller.abort();
+        }
+
+        controller = new AbortController();
+
+        fetch(endpoint + '?q=' + encodeURIComponent(keyword), {
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal,
+        })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(render)
+            .catch(function () {});
+    }
+
+    searchInput.addEventListener('input', function () {
+        hiddenInput.value = '';
+        info.textContent = '';
+        clearTimeout(timer);
+        timer = setTimeout(search, 250);
+    });
+
+    const form = picker.closest('form');
+
+    if (form) {
+        form.addEventListener('submit', function (event) {
+            if (! hiddenInput.value && searchInput.value.trim() !== '') {
+                event.preventDefault();
+                alert('Pilih nama siswa dari daftar saran terlebih dahulu.');
+                searchInput.focus();
+            }
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        if (!picker.contains(event.target)) {
+            hideResults();
+        }
+    });
+}
+
+/**
+ * Pembatalan pada komponen upload file: mengosongkan pilihan file,
+ * menyembunyikan pratinjau, dan mengembalikan tampilan ke kondisi awal.
+ * File yang sudah tersimpan di server tidak disentuh.
+ */
+function initUploadCancellers() {
+    function clearPreview(input) {
+        const preview = document.querySelector(`[data-upload-preview-for="${input.id}"]`);
+
+        if (preview) {
+            if (preview.dataset.objectUrl) {
+                URL.revokeObjectURL(preview.dataset.objectUrl);
+                delete preview.dataset.objectUrl;
+            }
+            preview.removeAttribute('src');
+            preview.classList.add('hidden');
+        }
+
+        const placeholder = document.querySelector(`[data-upload-placeholder-for="${input.id}"]`);
+        if (placeholder) {
+            placeholder.classList.remove('hidden');
+        }
+
+        const status = document.querySelector(`[data-upload-status-for="${input.id}"]`);
+        if (status) {
+            status.textContent = '';
+        }
+    }
+
+    function syncUploadState(input) {
+        const cancelButton = document.querySelector(`[data-cancel-upload="${input.id}"]`);
+        const file = input.files && input.files[0];
+
+        if (!file) {
+            if (cancelButton) {
+                cancelButton.classList.add('hidden');
+            }
+            clearPreview(input);
+            return;
+        }
+
+        if (cancelButton) {
+            cancelButton.classList.remove('hidden');
+        }
+
+        const preview = document.querySelector(`[data-upload-preview-for="${input.id}"]`);
+        if (preview) {
+            if (preview.dataset.objectUrl) {
+                URL.revokeObjectURL(preview.dataset.objectUrl);
+            }
+            const url = URL.createObjectURL(file);
+            preview.dataset.objectUrl = url;
+            preview.src = url;
+            preview.classList.remove('hidden');
+
+            const placeholder = document.querySelector(`[data-upload-placeholder-for="${input.id}"]`);
+            if (placeholder) {
+                placeholder.classList.add('hidden');
+            }
+        }
+
+        const status = document.querySelector(`[data-upload-status-for="${input.id}"]`);
+        if (status) {
+            status.textContent = file.name;
+        }
+    }
+
+    document.querySelectorAll('[data-upload-input]').forEach((input) => {
+        input.addEventListener('change', () => syncUploadState(input));
+        syncUploadState(input);
+    });
+
+    document.querySelectorAll('[data-cancel-upload], [data-cancel-upload-form]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const targetId = button.dataset.cancelUpload;
+
+            if (targetId) {
+                const input = document.getElementById(targetId);
+
+                if (input) {
+                    input.value = '';
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                return;
+            }
+
+            const form = button.closest('form');
+
+            if (!form) {
+                return;
+            }
+
+            form.reset();
+            form.querySelectorAll('[data-upload-input]').forEach((input) => {
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            form.querySelectorAll('[data-upload-status-for]').forEach((status) => {
+                status.textContent = '';
+            });
+        });
+    });
+}
+
+/**
+ * Aksi massal pada form Input Kehadiran Massal.
+ */
+function initBulkAttendance() {
+    const wrapper = document.querySelector('[data-bulk-attendance]');
+
+    if (! wrapper) {
+        return;
+    }
+
+    const selectAll = wrapper.querySelector('[data-bulk-select-all]');
+    const checkboxes = wrapper.querySelectorAll('[data-bulk-checkbox]');
+    const markAllHadirButton = wrapper.querySelector('[data-bulk-mark-all-hadir]');
+    const bulkCategorySelect = wrapper.querySelector('[data-bulk-category]');
+    const applySelectedButton = wrapper.querySelector('[data-bulk-apply-selected]');
+
+    if (selectAll) {
+        selectAll.addEventListener('change', () => {
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = selectAll.checked;
+            });
+        });
+    }
+
+    if (markAllHadirButton) {
+        markAllHadirButton.addEventListener('click', () => {
+            wrapper.querySelectorAll('[data-bulk-category-select]').forEach((select) => {
+                select.value = 'Hadir';
+            });
+        });
+    }
+
+    if (applySelectedButton && bulkCategorySelect) {
+        applySelectedButton.addEventListener('click', () => {
+            if (bulkCategorySelect.value === '') {
+                return;
+            }
+
+            checkboxes.forEach((checkbox) => {
+                if (! checkbox.checked) {
+                    return;
+                }
+
+                const row = checkbox.closest('tr');
+                const select = row ? row.querySelector('[data-bulk-category-select]') : null;
+
+                if (select) {
+                    select.value = bulkCategorySelect.value;
+                }
+            });
+        });
+    }
+
+    const bulkForm = wrapper.querySelector('[data-bulk-form]');
+    let hasUnsavedChanges = false;
+
+    if (bulkForm) {
+        bulkForm.addEventListener('input', () => {
+            hasUnsavedChanges = true;
+        });
+        bulkForm.addEventListener('change', () => {
+            hasUnsavedChanges = true;
+        });
+        bulkForm.addEventListener('submit', () => {
+            hasUnsavedChanges = false;
+        });
+
+        window.addEventListener('beforeunload', (event) => {
+            if (hasUnsavedChanges) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-bulk-cancel]').forEach((element) => {
+        element.addEventListener('click', (event) => {
+            if (hasUnsavedChanges && ! confirm('Perubahan yang belum disimpan akan hilang. Tetap batalkan?')) {
+                event.preventDefault();
+            }
+        });
+    });
+}
+
+/**
+ * Autocomplete siswa pada kolom pencarian: mengetik nama menampilkan saran siswa.
+ */
+function initStudentAutocomplete(input) {
+    const endpoint = input.dataset.endpoint;
+    const container = input.parentElement;
+
+    if (! endpoint || ! container) {
+        return;
+    }
+
+    const results = document.createElement('div');
+    results.className = 'absolute z-20 mt-1.5 hidden max-h-60 w-full overflow-y-auto rounded-lg border border-line bg-white py-1.5 shadow-panel';
+    container.appendChild(results);
+
+    let debounceTimer = null;
+    let controller = null;
+
+    function hideResults() {
+        results.classList.add('hidden');
+        results.innerHTML = '';
+    }
+
+    function renderStudents(students) {
+        results.innerHTML = '';
+
+        if (! students.length) {
+            const message = document.createElement('p');
+            message.className = 'px-3.5 py-2.5 text-sm text-muted';
+            message.textContent = 'Siswa tidak ditemukan.';
+            results.append(message);
+            results.classList.remove('hidden');
+
+            return;
+        }
+
+        students.forEach((student) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'block w-full px-3.5 py-2.5 text-left text-sm text-ink transition hover:bg-brand-50';
+
+            const name = document.createElement('span');
+            name.className = 'font-medium';
+            name.textContent = student.full_name;
+
+            const detail = document.createElement('span');
+            detail.className = 'block text-xs text-muted';
+            detail.textContent = 'NIS ' + student.nis + ' • ' + student.rombel;
+
+            button.append(name, detail);
+            button.addEventListener('mousedown', (event) => {
+                event.preventDefault();
+                input.value = student.full_name;
+                hideResults();
+
+                const form = input.closest('form');
+
+                if (form) {
+                    form.requestSubmit();
+                }
+            });
+
+            results.append(button);
+        });
+
+        results.classList.remove('hidden');
+    }
+
+    input.addEventListener('input', () => {
+        const keyword = input.value.trim();
+
+        clearTimeout(debounceTimer);
+
+        if (keyword === '') {
+            hideResults();
+
+            return;
+        }
+
+        debounceTimer = setTimeout(async () => {
+            if (controller) {
+                controller.abort();
+            }
+
+            controller = new AbortController();
+
+            try {
+                const response = await fetch(endpoint + '?q=' + encodeURIComponent(keyword), {
+                    headers: { 'Accept': 'application/json' },
+                    signal: controller.signal,
+                });
+
+                if (! response.ok) {
+                    hideResults();
+
+                    return;
+                }
+
+                renderStudents(await response.json());
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    hideResults();
+                }
+            }
+        }, 300);
+    });
+
+    input.addEventListener('blur', () => {
+        setTimeout(hideResults, 150);
+    });
+}
+
+/**
+ * Filter langsung: form ter-submit otomatis saat input berubah.
+ */
+function initLiveFilters() {
+    document.querySelectorAll('form[data-live-filter]').forEach((form) => {
+        let debounceTimer = null;
+
+        form.querySelectorAll('input, select').forEach((element) => {
+            if (element.hasAttribute('data-student-autocomplete')) {
+                return;
+            }
+
+            element.addEventListener('change', () => {
+                form.requestSubmit();
+            });
+
+            if (element.type === 'text' || element.type === 'search') {
+                element.addEventListener('input', () => {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(() => {
+                        form.requestSubmit();
+                    }, 500);
+                });
+            }
+        });
+    });
+}
+
+/**
+ * Checkbox pilih semua pada panel Manajemen Akun Siswa.
+ */
+function initAccountSelectAll() {
+    const selectAll = document.querySelector('[data-account-select-all]');
+
+    if (! selectAll) {
+        return;
+    }
+
+    selectAll.addEventListener('change', () => {
+        document.querySelectorAll('[data-account-checkbox]').forEach((checkbox) => {
+            checkbox.checked = selectAll.checked;
+        });
+    });
+}
+
+function initInteractiveComponents() {
+    initBulkAttendance();
+    initAccountSelectAll();
+    initLiveFilters();
+    document.querySelectorAll('[data-student-autocomplete]').forEach(initStudentAutocomplete);
+    initRombelBuilder();
+    initUploadCancellers();
+    document.querySelectorAll('[data-student-picker]').forEach(initStudentPicker);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        renderIcons();
+        initInteractiveComponents();
+    });
+} else {
+    renderIcons();
+    initInteractiveComponents();
+}

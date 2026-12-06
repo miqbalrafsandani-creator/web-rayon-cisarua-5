@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class AuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_can_view_login_page(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Selamat Datang')
+            ->assertDontSee('Masuk sebagai')
+            ->assertDontSee('data-role-btn', false);
+    }
+
+    public function test_admin_can_login_with_email_and_access_crud(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@example.test',
+            'role' => 'admin',
+            'password' => Hash::make('password-admin'),
+        ]);
+
+        $this->post('/login', [
+            'login' => 'admin@example.test',
+            'password' => 'password-admin',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/students/create')->assertOk();
+    }
+
+    public function test_student_can_login_with_nis_but_cannot_access_admin_crud(): void
+    {
+        $studentUser = User::factory()->create([
+            'nis' => '12345',
+            'role' => 'student',
+            'password' => Hash::make('password-siswa'),
+        ]);
+
+        $student = Student::create([
+            'user_id' => $studentUser->id,
+            'nis' => '12345',
+            'full_name' => 'Siswa Uji',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG 1',
+            'major' => 'PPLG',
+        ]);
+
+        $this->post('/login', [
+            'login' => '12345',
+            'password' => 'password-siswa',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($studentUser);
+        $this->get('/students')->assertRedirect("/students/{$student->id}");
+        $this->get('/students/create')->assertForbidden();
+        $this->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_invalid_credentials_are_rejected(): void
+    {
+        User::factory()->create(['email' => 'admin@example.test']);
+
+        $this->from('/login')->post('/login', [
+            'login' => 'admin@example.test',
+            'password' => 'wrong-password',
+        ])->assertRedirect('/login')->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+    }
+
+    public function test_student_can_change_password_and_login_with_nis(): void
+    {
+        $this->get('/register')->assertNotFound();
+
+        $studentUser = User::factory()->create([
+            'nis' => '556677',
+            'role' => 'student',
+            'password' => Hash::make('password123'),
+        ]);
+
+        Student::create([
+            'user_id' => $studentUser->id,
+            'nis' => '556677',
+            'full_name' => 'Siswa Baru',
+            'class_level' => 'X',
+            'rombel' => 'PPLG X-1',
+            'major' => 'PPLG',
+            'phone' => '081299998888',
+        ]);
+
+        $this->actingAs($studentUser)->put('/password', [
+            'current_password' => 'password123',
+            'password' => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+        ])->assertSessionHasNoErrors();
+
+        $this->post('/logout')->assertRedirect('/login');
+
+        $this->post('/login', [
+            'login' => '556677',
+            'password' => 'newpassword123',
+        ])->assertRedirect('/dashboard');
+    }
+
+    public function test_public_registration_post_is_disabled(): void
+    {
+        $this->post('/register', [
+            'name' => 'Siswa Baru',
+            'nis' => '998877',
+            'email' => 'rombel.salah@example.test',
+            'class_level' => 'X',
+            'rombel' => 'PPLG X-1',
+            'major' => 'PPLG',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertNotFound();
+
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['nis' => '998877']);
+    }
+
+    public function test_student_with_temporary_password_is_forced_to_change_it_and_disabled_account_cannot_login(): void
+    {
+        $studentUser = User::factory()->create([
+            'nis' => '778899',
+            'role' => 'student',
+            'password' => Hash::make('sementara123'),
+            'must_change_password' => true,
+        ]);
+
+        $this->post('/login', [
+            'login' => '778899',
+            'password' => 'sementara123',
+        ])->assertRedirect('/password');
+
+        $this->actingAs($studentUser)->get('/dashboard')->assertRedirect('/password');
+
+        $this->actingAs($studentUser)->put('/password', [
+            'current_password' => 'sementara123',
+            'password' => 'passwordbaru123',
+            'password_confirmation' => 'passwordbaru123',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse((bool) $studentUser->fresh()->must_change_password);
+
+        $studentUser->update(['account_status' => 'Dinonaktifkan']);
+        $this->post('/logout')->assertRedirect('/login');
+
+        $this->from('/login')->post('/login', [
+            'login' => '778899',
+            'password' => 'passwordbaru123',
+        ])->assertRedirect('/login')->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+    }
+}
