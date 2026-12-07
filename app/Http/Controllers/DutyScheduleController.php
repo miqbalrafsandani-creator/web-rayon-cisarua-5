@@ -79,6 +79,14 @@ class DutyScheduleController extends Controller
         } elseif ($request->filled('date')) {
             $selectedDate = $this->selectedDate($request);
             $selectedDay = in_array($selectedDate->dayName, $weekdays, true) ? $selectedDate->dayName : '';
+
+            // Input tanggal yang tidak valid tidak boleh diam-diam jatuh
+            // ke hari ini; perlakukan seperti akhir pekan: semua hari.
+            if (! $this->isValidDateInput($request)) {
+                $selectedDate = $today;
+                $selectedDay = '';
+            }
+
             $showAllDays = $selectedDay === '';
         } elseif (in_array($todayWeekday, $weekdays, true)) {
             $selectedDay = $todayWeekday;
@@ -480,6 +488,27 @@ class DutyScheduleController extends Controller
             return Carbon::createFromFormat('Y-m-d', $rawDate)->startOfDay()->locale('id');
         } catch (\Throwable) {
             return $default ?? Carbon::today()->locale('id');
+        }
+    }
+
+    /**
+     * Periksa apakah nilai filter date terisi dan dapat diuraikan
+     * sebagai tanggal Y-m-d; string kosong dianggap valid.
+     */
+    private function isValidDateInput(Request $request): bool
+    {
+        $rawDate = trim((string) $request->query('date', ''));
+
+        if ($rawDate === '') {
+            return true;
+        }
+
+        try {
+            Carbon::createFromFormat('Y-m-d', $rawDate);
+
+            return true;
+        } catch (\Throwable) {
+            return false;
         }
     }
 

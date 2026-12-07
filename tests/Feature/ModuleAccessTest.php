@@ -389,6 +389,7 @@ class ModuleAccessTest extends TestCase
         $monday = Carbon::now()->startOfWeek(Carbon::MONDAY);
         $tuesday = $monday->copy()->addDay();
         $wednesday = $monday->copy()->addDays(2);
+        $saturday = $monday->copy()->addDays(5);
 
         foreach ([
             ['rayon', 'Senin', 'Siswa Rayon Senin'],
@@ -451,6 +452,16 @@ class ModuleAccessTest extends TestCase
             ->assertOk()
             ->assertDontSee('Siswa Toilet Senin')
             ->assertSee('Belum ada data siswa piket toilet.');
+
+        $this->actingAs($admin)->get('/piket-toilet?date=Sabtu')
+            ->assertOk()
+            ->assertSee('Siswa Toilet Senin')
+            ->assertSee('Siswa Toilet Selasa');
+
+        $this->actingAs($admin)->get('/piket-rayon?date='.$saturday->format('Y-m-d'))
+            ->assertOk()
+            ->assertSee('Siswa Rayon Senin')
+            ->assertSee('Siswa Rayon Selasa');
 
         $this->actingAs($admin)->get('/piket-rayon?day=semua')
             ->assertOk()
