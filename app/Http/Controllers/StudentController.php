@@ -280,7 +280,7 @@ class StudentController extends Controller
 
     public function resetPassword(Student $student): RedirectResponse
     {
-        abort_unless(auth()->user()->can('update', $student), 404);
+        abort_unless(auth()->user()->can('manageStudentAccount', $student), 404);
 
         $account = $student->account ?? $student->user;
 
@@ -304,7 +304,7 @@ class StudentController extends Controller
 
     public function storeAccount(Student $student): RedirectResponse
     {
-        abort_unless(auth()->user()->can('update', $student), 404);
+        abort_unless(auth()->user()->can('manageStudentAccount', $student), 404);
 
         $credentials = $this->generateAccountFor($student);
 
@@ -319,18 +319,25 @@ class StudentController extends Controller
 
     public function generateAccounts(Request $request): RedirectResponse
     {
+        $isGlobalOperator = $request->user()->isGlobalOperator();
         $rayonId = $this->currentRayon()->id;
 
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
-            'student_ids.*' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
+            'student_ids.*' => $isGlobalOperator
+                ? ['required', 'integer', 'exists:students,id']
+                : ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
         ]);
 
         $created = [];
         $skipped = 0;
 
         foreach (array_unique($data['student_ids']) as $studentId) {
-            $student = Student::query()->forRayon($rayonId)->findOrFail($studentId);
+            $student = $isGlobalOperator
+                ? Student::findOrFail($studentId)
+                : Student::query()->forRayon($rayonId)->findOrFail($studentId);
+
+            abort_unless($request->user()->can('manageStudentAccount', $student), 404);
             $credentials = $this->generateAccountFor($student);
 
             if ($credentials === null) {
@@ -349,7 +356,7 @@ class StudentController extends Controller
 
     public function toggleAccountStatus(Student $student): RedirectResponse
     {
-        abort_unless(auth()->user()->can('update', $student), 404);
+        abort_unless(auth()->user()->can('manageStudentAccount', $student), 404);
 
         $user = $student->account ?? $student->user;
 

@@ -27,15 +27,16 @@ class CurrentRayon
     /**
      * Tentukan rayon aktif untuk pengguna.
      *
-     * Super Admin mengikuti pilihan rayon pada session; bila belum ada
-     * pilihan, dipakai rayon aktif pertama. Pilihan session yang tidak
-     * valid atau nonaktif menghasilkan null agar middleware menolaknya.
-     * Admin rayon dan siswa mengikuti rayon yang ditetapkan pada akun
-     * atau data siswanya; akun tanpa rayon menghasilkan null.
+     * Operator global (Super Admin dan Admin Pusat) mengikuti pilihan
+     * rayon pada session; bila belum ada pilihan, dipakai rayon aktif
+     * pertama. Pilihan session yang tidak valid atau nonaktif
+     * menghasilkan null agar middleware menolaknya. Admin rayon dan
+     * siswa mengikuti rayon yang ditetapkan pada akun atau data
+     * siswanya; akun tanpa rayon menghasilkan null.
      */
     public function resolveFor(User $user, mixed $selectedRayonId = null): ?Rayon
     {
-        if ($user->isSuperAdmin()) {
+        if ($user->isGlobalOperator()) {
             if ($selectedRayonId !== null && $selectedRayonId !== '') {
                 if (! is_numeric($selectedRayonId)) {
                     return null;

@@ -35,6 +35,11 @@
                         ['label' => 'Piket Toilet', 'icon' => 'droplets', 'iconClass' => 'text-cyan-600', 'route' => 'duties.toilet', 'active' => request()->routeIs('duties.toilet') || (request()->routeIs('duties.*') && $dutyType === 'toilet')],
                         ['label' => 'Informasi', 'icon' => 'megaphone', 'iconClass' => 'text-rose-600', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
                     ];
+
+                    if (auth()->user()?->isSuperAdmin()) {
+                        $navItems[] = ['label' => 'Kelola Rayon', 'icon' => 'map', 'iconClass' => 'text-brand-700', 'route' => 'rayons.index', 'active' => request()->routeIs('rayons.*')];
+                        $navItems[] = ['label' => 'Kelola Akun', 'icon' => 'users', 'iconClass' => 'text-brand-700', 'route' => 'users.index', 'active' => request()->routeIs('users.*')];
+                    }
                 @endphp
 
                 <p class="nav-section-label hidden md:block">Menu Utama</p>
@@ -60,7 +65,7 @@
                     </span>
                     <span class="hidden min-w-0 leading-tight sm:block md:block">
                         <span class="block truncate text-sm font-semibold text-ink">{{ auth()->user()->name }}</span>
-                        <span class="block text-xs text-muted">{{ auth()->user()->role === 'admin' ? 'Admin rayon' : 'Siswa' }}</span>
+                        <span class="block text-xs text-muted">{{ match (auth()->user()->role) { 'super_admin' => 'Super Admin', 'central_admin' => 'Admin Pusat', 'admin' => 'Admin rayon', default => 'Siswa' } }}</span>
                     </span>
                 </div>
 

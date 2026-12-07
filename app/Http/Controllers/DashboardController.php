@@ -21,6 +21,7 @@ class DashboardController extends Controller
         abort_if($currentRayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
 
         $rayonId = $currentRayon->id;
+        $isGlobalDashboard = auth()->user()?->isGlobalOperator() ?? false;
 
         $todayDuties = DutySchedule::query()
             ->forRayon($rayonId)
@@ -49,7 +50,7 @@ class DashboardController extends Controller
         })->values();
 
         $attendanceTodayCounts = StudentAttendance::query()
-            ->forRayon($rayonId)
+            ->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))
             ->whereDate('attendance_date', $today)
             ->select('category')
             ->selectRaw('COUNT(DISTINCT siswa_id) as total')
@@ -57,7 +58,7 @@ class DashboardController extends Controller
             ->pluck('total', 'category');
 
         $attendanceTodayRecorded = StudentAttendance::query()
-            ->forRayon($rayonId)
+            ->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))
             ->whereDate('attendance_date', $today)
             ->distinct()
             ->count('siswa_id');
@@ -68,23 +69,24 @@ class DashboardController extends Controller
             $attendanceToday[$category] = (int) ($attendanceTodayCounts[$category] ?? 0);
         }
 
-        $attendanceToday['Belum Diisi'] = max(Student::query()->forRayon($rayonId)->count() - $attendanceTodayRecorded, 0);
+        $attendanceToday['Belum Diisi'] = max(Student::query()->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))->count() - $attendanceTodayRecorded, 0);
 
         $personalDuties = $personalStudent
             ? $todayDuties->where('student_id', $personalStudent->id)->values()
             : collect();
 
         return view('dashboard', [
-            'totalStudents' => Student::query()->forRayon($rayonId)->count(),
+            'isGlobalDashboard' => $isGlobalDashboard,
+            'totalStudents' => Student::query()->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))->count(),
             'classDistribution' => Student::query()
-                ->forRayon($rayonId)
+                ->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))
                 ->select('class_level')
                 ->selectRaw('COUNT(*) as total')
                 ->groupBy('class_level')
                 ->orderBy('class_level')
                 ->pluck('total', 'class_level'),
             'majorDistribution' => Student::query()
-                ->forRayon($rayonId)
+                ->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))
                 ->select('major')
                 ->selectRaw('COUNT(*) as total')
                 ->groupBy('major')
@@ -96,7 +98,7 @@ class DashboardController extends Controller
             'personalStudent' => $personalStudent,
             'personalDuties' => $personalDuties,
             'upcomingEvents' => Event::query()
-                ->forRayon($rayonId)
+                ->when(! $isGlobalDashboard, fn ($query) => $query->forRayon($rayonId))
                 ->where('is_published', true)
                 ->where('starts_at', '>=', now())
                 ->orderBy('starts_at')

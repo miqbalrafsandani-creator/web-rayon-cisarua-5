@@ -3,9 +3,9 @@
 @section('content')
 <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-        <p class="eyebrow">Ringkasan Rayon</p>
+        <p class="eyebrow">{{ $isGlobalDashboard ? 'Ringkasan Global' : 'Ringkasan Rayon' }}</p>
         <h1 class="page-title mt-1">Dashboard</h1>
-        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. Berikut gambaran rayon hari ini.</p>
+        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. Berikut gambaran {{ $isGlobalDashboard ? 'seluruh rayon' : 'rayon' }} hari ini.</p>
     </div>
     <p class="flex items-center gap-2 text-sm text-muted">
         <i data-lucide="calendar" class="h-4 w-4"></i>
@@ -23,7 +23,7 @@
                 </span>
             </div>
             <p class="mt-2 text-[34px] leading-none font-semibold tracking-tight text-brand-800">{{ $totalStudents }}</p>
-            <p class="mt-2 text-[13px] text-muted">siswa terdaftar di rayon</p>
+            <p class="mt-2 text-[13px] text-muted">siswa terdaftar di {{ $isGlobalDashboard ? 'seluruh rayon' : 'rayon' }}</p>
         </div>
         @php
             $classStats = [
@@ -65,7 +65,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div>
             <h2 class="card-title">Kehadiran Hari Ini</h2>
-            <p class="card-subtitle">Ringkasan untuk {{ now()->translatedFormat('l, d F Y') }}</p>
+            <p class="card-subtitle">{{ $isGlobalDashboard ? 'Seluruh rayon • ' : '' }}Ringkasan untuk {{ now()->translatedFormat('l, d F Y') }}</p>
         </div>
         <a href="{{ route('attendances.index') }}" class="link-primary shrink-0">Buka Kehadiran</a>
     </div>

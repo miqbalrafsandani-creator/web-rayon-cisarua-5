@@ -10,8 +10,9 @@ trait ChecksRayonAccess
     /**
      * Apakah pengguna pengelola boleh mengakses record pada rayon tertentu?
      *
-     * Admin rayon hanya pada rayon miliknya. Super Admin hanya pada rayon
-     * yang sedang aktif di konteknya (session), bukan semua rayon.
+     * Admin rayon hanya pada rayon miliknya. Operator global
+     * (Super Admin dan Admin Pusat) hanya pada rayon yang sedang aktif
+     * di konteksnya (session), bukan semua rayon.
      */
     protected function canAccessRayon(User $user, ?int $recordRayonId): bool
     {
@@ -19,7 +20,7 @@ trait ChecksRayonAccess
             return false;
         }
 
-        if ($user->isSuperAdmin()) {
+        if ($user->isGlobalOperator()) {
             return app(CurrentRayon::class)->id() === $recordRayonId;
         }
 

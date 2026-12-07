@@ -18,6 +18,11 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    /**
+     * @var array<int, string>
+     */
+    public const ROLES = ['super_admin', 'central_admin', 'admin', 'student'];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -74,6 +79,21 @@ class User extends Authenticatable
         return $this->role === 'super_admin';
     }
 
+    public function isCentralAdmin(): bool
+    {
+        return $this->role === 'central_admin';
+    }
+
+    public function isGlobalOperator(): bool
+    {
+        return $this->isSuperAdmin() || $this->isCentralAdmin();
+    }
+
+    public function hasKnownRole(): bool
+    {
+        return in_array($this->role, self::ROLES, true);
+    }
+
     public function isRayonAdmin(): bool
     {
         return $this->role === 'admin';
@@ -86,15 +106,17 @@ class User extends Authenticatable
 
     /**
      * Pengguna yang boleh mengelola data pada rayon konteksnya:
-     * admin rayon pada rayon miliknya, Super Admin pada rayon aktifnya.
+     * admin rayon pada rayon miliknya, operator global pada rayon aktifnya.
+     * Nama ini menandai kemampuan mengelola, bukan cakupan rayonnya;
+     * pemeriksaan rayon per-record tetap dilakukan terpisah.
      */
     public function canManageRayon(): bool
     {
-        return $this->isRayonAdmin() || $this->isSuperAdmin();
+        return $this->isRayonAdmin() || $this->isGlobalOperator();
     }
 
     /**
-     * Alias lama untuk pengguna pengelola (admin rayon atau Super Admin).
+     * Alias lama untuk pengguna pengelola (admin rayon atau operator global).
      */
     public function isAdmin(): bool
     {

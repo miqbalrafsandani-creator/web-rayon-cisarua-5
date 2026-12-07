@@ -28,6 +28,11 @@ class ResolveRayonMiddleware
         if ($user === null || $request->routeIs(['password.edit', 'password.update'])) {
             return $next($request);
         }
+
+        if (! $user->hasKnownRole()) {
+            abort(403, 'Role akun Anda tidak dikenali. Hubungi Super Admin.');
+        }
+
         $selectedRayonId = $request->session()->get('active_rayon_id');
         $rayon = $currentRayon->resolveFor($user, $selectedRayonId);
 
@@ -35,7 +40,7 @@ class ResolveRayonMiddleware
             abort(403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
         }
 
-        if ($user->isSuperAdmin() && ($selectedRayonId === null || $selectedRayonId === '')) {
+        if ($user->isGlobalOperator() && ($selectedRayonId === null || $selectedRayonId === '')) {
             $request->session()->put('active_rayon_id', $rayon->id);
         }
 

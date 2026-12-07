@@ -206,14 +206,85 @@ class RayonAccessTest extends TestCase
             ->get('/dashboard')
             ->assertOk();
 
-        $this->assertSame(1, $responseSuper->viewData('totalStudents'));
-        $this->assertSame([$w['b']['event']->id], $responseSuper->viewData('upcomingEvents')->pluck('id')->all());
+        $this->assertTrue($responseSuper->viewData('isGlobalDashboard'));
+        $this->assertSame(3, $responseSuper->viewData('totalStudents'));
+        $this->assertSame(2, $responseSuper->viewData('attendanceToday')['Hadir']);
+        $this->assertSame(1, $responseSuper->viewData('attendanceToday')['Belum Diisi']);
+        $this->assertSame([$w['a']['event']->id, $w['b']['event']->id], $responseSuper->viewData('upcomingEvents')->pluck('id')->all());
         $this->assertSame($w['rayonB']->id, app(CurrentRayon::class)->id());
 
         $responseStudent = $this->actingAs($w['a']['user'])->get('/dashboard')->assertOk();
 
         $this->assertSame(2, $responseStudent->viewData('totalStudents'));
         $this->assertSame([$w['a']['event']->id], $responseStudent->viewData('upcomingEvents')->pluck('id')->all());
+    }
+
+    public function test_global_dashboard_aggregates_require_global_operator(): void
+    {
+        $w = $this->makeWorld();
+
+        Student::create([
+            'rayon_id' => $w['rayonA']->id,
+            'nis' => '900003',
+            'full_name' => 'Siswa Tambahan A',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+
+        $todayName = Carbon::today()->locale('id')->dayName;
+        $makeTodayDuty = function (array $studentData, Rayon $rayon) use ($todayName) {
+            return DutySchedule::create([
+                'rayon_id' => $rayon->id,
+                'student_id' => $studentData['student']->id,
+                'type' => 'rayon',
+                'day' => $todayName,
+                'rombel' => 'PPLG XI-1',
+                'members' => $studentData['student']->full_name,
+                'is_active' => true,
+            ]);
+        };
+
+        $dutyA = $makeTodayDuty($w['a'], $w['rayonA']);
+        $dutyB = $makeTodayDuty($w['b'], $w['rayonB']);
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+
+        $responseCentralB = $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+            ->get('/dashboard')
+            ->assertOk();
+
+        $this->assertTrue($responseCentralB->viewData('isGlobalDashboard'));
+        $this->assertSame(3, $responseCentralB->viewData('totalStudents'));
+        $this->assertSame(['XI' => 3], $responseCentralB->viewData('classDistribution')->toArray());
+        $this->assertSame(['PPLG' => 3], $responseCentralB->viewData('majorDistribution')->toArray());
+        $this->assertSame(2, $responseCentralB->viewData('attendanceToday')['Hadir']);
+        $this->assertSame(1, $responseCentralB->viewData('attendanceToday')['Belum Diisi']);
+        $this->assertContains($dutyB->id, $responseCentralB->viewData('todayDuties')->pluck('id')->all());
+        $this->assertNotContains($dutyA->id, $responseCentralB->viewData('todayDuties')->pluck('id')->all());
+
+        $responseCentralA = $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->get('/dashboard')
+            ->assertOk();
+
+        $this->assertSame(3, $responseCentralA->viewData('totalStudents'));
+        $this->assertContains($dutyA->id, $responseCentralA->viewData('todayDuties')->pluck('id')->all());
+        $this->assertNotContains($dutyB->id, $responseCentralA->viewData('todayDuties')->pluck('id')->all());
+
+        $responseAdminForced = $this->actingAs($w['adminA'])
+            ->get('/dashboard?global=1&scope=global&isGlobalDashboard=1')
+            ->assertOk();
+
+        $this->assertFalse($responseAdminForced->viewData('isGlobalDashboard'));
+        $this->assertSame(2, $responseAdminForced->viewData('totalStudents'));
+
+        $responseStudentForced = $this->actingAs($w['a']['user'])
+            ->get('/dashboard?global=1&scope=global')
+            ->assertOk();
+
+        $this->assertFalse($responseStudentForced->viewData('isGlobalDashboard'));
+        $this->assertSame(2, $responseStudentForced->viewData('totalStudents'));
     }
 
     public function test_student_pages_search_and_filters_are_scoped_to_current_rayon(): void
@@ -1115,6 +1186,711 @@ class RayonAccessTest extends TestCase
 
         $this->assertTrue(Storage::disk('local')->exists($event->banner_path));
         $this->assertFalse(Storage::disk('public')->exists($event->banner_path));
+    }
+
+    public function test_central_admin_context_switch_and_policy_follow_active_rayon(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+
+        $this->assertTrue($central->isCentralAdmin());
+        $this->assertTrue($central->isGlobalOperator());
+        $this->assertTrue($central->canManageRayon());
+        $this->assertTrue($central->isAdmin());
+        $this->assertTrue($central->hasKnownRole());
+        $this->assertFalse($central->isSuperAdmin());
+
+        $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+            ->get('/dashboard')
+            ->assertOk();
+
+        $this->assertSame($w['rayonB']->id, app(CurrentRayon::class)->id());
+
+        $this->actingAs($central)
+            ->post(route('rayon.switch'), ['rayon_id' => $w['rayonA']->id])
+            ->assertRedirect()
+            ->assertSessionHas('active_rayon_id', $w['rayonA']->id);
+
+        $this->actingAs($central)->get('/dashboard')->assertOk();
+
+        $this->assertSame($w['rayonA']->id, app(CurrentRayon::class)->id());
+
+        $countsBefore = [User::count(), Student::count()];
+
+        $this->actingAs($w['adminA'])
+            ->post(route('rayon.switch'), ['rayon_id' => $w['rayonB']->id])
+            ->assertForbidden()
+            ->assertSessionHas('active_rayon_id', $w['rayonA']->id);
+
+        $this->actingAs($w['a']['user'])
+            ->post(route('rayon.switch'), ['rayon_id' => $w['rayonB']->id])
+            ->assertForbidden();
+
+        $this->assertSame($countsBefore, [User::count(), Student::count()]);
+        $this->assertNull($central->fresh()->rayon_id);
+
+        app(CurrentRayon::class)->set($w['rayonB']);
+
+        foreach (['student', 'schedule', 'event', 'duty', 'attendance', 'execution'] as $key) {
+            $this->assertTrue($central->can('view', $w['b'][$key]), "central view {$key} B saat B aktif");
+            $this->assertFalse($central->can('view', $w['a'][$key]), "central view {$key} A saat B aktif");
+        }
+
+        app()->forgetScopedInstances();
+
+        $this->assertNull(app(CurrentRayon::class)->id());
+
+        $this->actingAs($w['adminA'])->get('/dashboard')->assertOk();
+
+        $this->assertSame($w['rayonA']->id, app(CurrentRayon::class)->id());
+    }
+
+    public function test_unknown_role_is_rejected_by_resolve_rayon(): void
+    {
+        $w = $this->makeWorld();
+        $unknown = User::factory()->create(['role' => 'manager', 'rayon_id' => $w['rayonA']->id]);
+
+        $countsBefore = [User::count(), Student::count()];
+
+        $this->assertFalse($unknown->hasKnownRole());
+
+        $this->actingAs($unknown)->get('/dashboard')->assertForbidden();
+
+        $this->assertSame($countsBefore, [User::count(), Student::count()]);
+    }
+
+    public function test_staff_account_creation_follows_role_hierarchy(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+        $countBefore = User::count();
+
+        $this->actingAs($w['superAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->post('/users', [
+                'name' => 'Central Baru',
+                'email' => 'central.baru@example.test',
+                'password' => 'password123',
+                'role' => 'central_admin',
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $createdCentral = User::query()->where('email', 'central.baru@example.test')->firstOrFail();
+
+        $this->assertSame('central_admin', $createdCentral->role);
+        $this->assertNull($createdCentral->rayon_id);
+        $this->assertTrue((bool) $createdCentral->must_change_password);
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/users', [
+                'name' => 'Admin B Baru',
+                'email' => 'admin.b.baru@example.test',
+                'password' => 'password123',
+                'role' => 'admin',
+                'rayon_id' => $w['rayonB']->id,
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'admin.b.baru@example.test',
+            'role' => 'admin',
+            'rayon_id' => $w['rayonB']->id,
+        ]);
+
+        $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->post('/users', [
+                'name' => 'Admin B Central',
+                'email' => 'admin.b.central@example.test',
+                'password' => 'password123',
+                'role' => 'admin',
+                'rayon_id' => $w['rayonB']->id,
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'admin.b.central@example.test',
+            'rayon_id' => $w['rayonB']->id,
+        ]);
+
+        $this->actingAs($central)
+            ->post('/users', [
+                'name' => 'Super Palsu',
+                'email' => 'super.palsu@example.test',
+                'password' => 'password123',
+                'role' => 'super_admin',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($central)
+            ->post('/users', [
+                'name' => 'Central Palsu',
+                'email' => 'central.palsu@example.test',
+                'password' => 'password123',
+                'role' => 'central_admin',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($w['adminA'])
+            ->post('/users', [
+                'name' => 'Admin Palsu',
+                'email' => 'admin.palsu@example.test',
+                'password' => 'password123',
+                'role' => 'admin',
+                'rayon_id' => $w['rayonB']->id,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/users', [
+                'name' => 'Siswa Lewat Users',
+                'email' => 'siswa.lewat@example.test',
+                'password' => 'password123',
+                'role' => 'student',
+                'rayon_id' => $w['rayonA']->id,
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/users', [
+                'name' => 'Central Berayor',
+                'email' => 'central.berayor@example.test',
+                'password' => 'password123',
+                'role' => 'central_admin',
+                'rayon_id' => $w['rayonB']->id,
+            ])
+            ->assertSessionHasErrors('rayon_id');
+
+        $this->assertSame($countBefore + 3, User::count());
+        $this->assertDatabaseMissing('users', ['email' => 'super.palsu@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'central.palsu@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'admin.palsu@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'siswa.lewat@example.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'central.berayor@example.test']);
+    }
+
+    public function test_account_reset_and_toggle_follow_role_hierarchy(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+        $central2 = User::factory()->create([
+            'role' => 'central_admin',
+            'rayon_id' => null,
+            'name' => 'Central Lain',
+        ]);
+
+        $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->get('/users')
+            ->assertOk()
+            ->assertSee($w['adminB']->name)
+            ->assertSee($w['b']['user']->name)
+            ->assertDontSee($w['superAdmin']->name)
+            ->assertDontSee($central2->name);
+
+        $superHash = $w['superAdmin']->password;
+        $central2Hash = $central2->password;
+        $adminBHash = $w['adminB']->password;
+
+        $this->actingAs($central)
+            ->post("/users/{$w['adminB']->id}/reset-password")
+            ->assertRedirect();
+
+        $this->assertNotSame($adminBHash, $w['adminB']->fresh()->password);
+        $this->assertTrue((bool) $w['adminB']->fresh()->must_change_password);
+
+        $this->actingAs($central)
+            ->post("/users/{$w['adminB']->id}/toggle-status")
+            ->assertRedirect();
+
+        $this->assertSame('Dinonaktifkan', $w['adminB']->fresh()->account_status);
+
+        $this->actingAs($central)->post("/users/{$w['superAdmin']->id}/reset-password")->assertNotFound();
+        $this->assertSame($superHash, $w['superAdmin']->fresh()->password);
+
+        $this->actingAs($central)->post("/users/{$central2->id}/reset-password")->assertNotFound();
+        $this->assertSame($central2Hash, $central2->fresh()->password);
+
+        $centralHash = $central->password;
+
+        $this->actingAs($central)
+            ->post("/users/{$central->id}/reset-password")
+            ->assertSessionHasErrors('password');
+
+        $this->assertSame($centralHash, $central->fresh()->password);
+
+        $this->actingAs($central)
+            ->post("/users/{$central->id}/toggle-status")
+            ->assertSessionHasErrors('status');
+
+        $this->assertSame('Aktif', $central->fresh()->account_status);
+
+        $studentBHash = $w['b']['user']->password;
+
+        $this->actingAs($w['adminA'])
+            ->post("/students/{$w['b']['student']->id}/reset-password")
+            ->assertNotFound();
+
+        $this->assertSame($studentBHash, $w['b']['user']->fresh()->password);
+
+        $this->actingAs($central)
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->post("/students/{$w['b']['student']->id}/reset-password")
+            ->assertRedirect();
+
+        $this->assertNotSame($studentBHash, $w['b']['user']->fresh()->password);
+
+        $this->actingAs($central)
+            ->post("/students/{$w['b']['student']->id}/account/toggle-status")
+            ->assertRedirect();
+
+        $this->assertSame('Dinonaktifkan', $w['b']['user']->fresh()->account_status);
+
+        $this->actingAs($w['a']['user'])
+            ->post("/users/{$w['adminB']->id}/reset-password")
+            ->assertForbidden();
+    }
+
+    public function test_super_admin_manages_rayons_with_immutable_code(): void
+    {
+        $w = $this->makeWorld();
+
+        $this->actingAs($w['superAdmin'])
+            ->get('/rayons')
+            ->assertOk()
+            ->assertSee($w['rayonA']->name)
+            ->assertSee($w['rayonB']->name);
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/rayons', [
+                'name' => 'Rayon C',
+                'code' => 'rayon-c',
+                'description' => 'Rayon baru pengujian.',
+            ])
+            ->assertRedirect(route('rayons.index'));
+
+        $rayonC = Rayon::query()->where('code', 'rayon-c')->firstOrFail();
+
+        $this->assertTrue((bool) $rayonC->is_active);
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/rayons', [
+                'name' => 'Rayon Duplikat',
+                'code' => 'rayon-c',
+            ])
+            ->assertSessionHasErrors('code');
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/rayons', [
+                'name' => 'Rayon Kode Salah',
+                'code' => 'Rayon C!',
+            ])
+            ->assertSessionHasErrors('code');
+
+        $this->assertSame(1, Rayon::query()->where('code', 'rayon-c')->count());
+
+        $this->actingAs($w['superAdmin'])
+            ->put("/rayons/{$rayonC->id}", [
+                'name' => 'Rayon C Berubah',
+                'code' => 'rayon-lain',
+                'description' => 'Keterangan berubah.',
+                'is_active' => false,
+            ])
+            ->assertRedirect(route('rayons.index'));
+
+        $rayonC->refresh();
+
+        $this->assertSame('Rayon C Berubah', $rayonC->name);
+        $this->assertSame('rayon-c', $rayonC->code);
+        $this->assertFalse((bool) $rayonC->is_active);
+
+        $this->actingAs($w['superAdmin'])
+            ->put("/rayons/{$rayonC->id}", [
+                'name' => 'Rayon C Berubah',
+                'is_active' => true,
+            ])
+            ->assertRedirect(route('rayons.index'));
+
+        $this->assertTrue((bool) $rayonC->fresh()->is_active);
+
+        $this->actingAs($w['superAdmin'])->delete("/rayons/{$rayonC->id}")->assertRedirect(route('rayons.index'));
+
+        $this->assertDatabaseMissing('rayons', ['id' => $rayonC->id]);
+    }
+
+    public function test_rayon_with_related_data_cannot_be_deleted(): void
+    {
+        $w = $this->makeWorld();
+
+        foreach (['students', 'users', 'schedules', 'events', 'dutySchedules'] as $relation) {
+            $this->actingAs($w['superAdmin'])
+                ->delete("/rayons/{$w['rayonA']->id}")
+                ->assertSessionHasErrors('rayon');
+
+            $this->assertDatabaseHas('rayons', ['id' => $w['rayonA']->id]);
+        }
+
+        $cases = [
+            'students' => fn (Rayon $rayon) => Student::create([
+                'rayon_id' => $rayon->id,
+                'nis' => '910101',
+                'full_name' => 'Siswa Kasus Hapus',
+                'class_level' => 'XI',
+                'rombel' => 'PPLG XI-1',
+                'major' => 'PPLG',
+            ]),
+            'users' => fn (Rayon $rayon) => User::factory()->create(['rayon_id' => $rayon->id]),
+            'schedules' => fn (Rayon $rayon) => Schedule::create([
+                'rayon_id' => $rayon->id,
+                'rombel' => 'PPLG XI-1',
+                'title' => 'Jadwal Kasus Hapus',
+                'uploaded_by' => $w['superAdmin']->id,
+            ]),
+            'events' => fn (Rayon $rayon) => Event::create([
+                'rayon_id' => $rayon->id,
+                'title' => 'Event Kasus Hapus',
+                'description' => 'Pengujian.',
+                'starts_at' => now()->addDay(),
+                'created_by' => $w['superAdmin']->id,
+            ]),
+            'dutySchedules' => fn (Rayon $rayon) => DutySchedule::create([
+                'rayon_id' => $rayon->id,
+                'type' => 'rayon',
+                'day' => 'Senin',
+                'rombel' => 'PPLG XI-1',
+                'members' => 'Kasus Hapus',
+                'is_active' => true,
+            ]),
+        ];
+
+        foreach ($cases as $name => $createChild) {
+            $rayon = Rayon::create([
+                'name' => 'Rayon Kasus '.$name,
+                'code' => 'kasus-'.$name,
+                'is_active' => true,
+            ]);
+            $createChild($rayon);
+
+            $this->actingAs($w['superAdmin'])
+                ->delete("/rayons/{$rayon->id}")
+                ->assertSessionHasErrors('rayon');
+
+            $this->assertDatabaseHas('rayons', ['id' => $rayon->id]);
+        }
+    }
+
+    public function test_rayon_crud_rejects_non_super_admin_roles(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+        $emptyRayon = Rayon::create([
+            'name' => 'Rayon Kosong',
+            'code' => 'rayon-kosong',
+            'is_active' => true,
+        ]);
+
+        $this->get('/rayons')->assertRedirect('/login');
+
+        foreach ([$central, $w['adminA'], $w['a']['user']] as $actor) {
+            $this->actingAs($actor)->get('/rayons')->assertForbidden();
+
+            $this->actingAs($actor)
+                ->post('/rayons', [
+                    'name' => 'Rayon Terlarang',
+                    'code' => 'rayon-terlarang',
+                ])
+                ->assertForbidden();
+
+            $this->actingAs($actor)
+                ->put("/rayons/{$w['rayonA']->id}", [
+                    'name' => 'Rayon Diretas',
+                    'is_active' => false,
+                ])
+                ->assertForbidden();
+
+            $this->actingAs($actor)->delete("/rayons/{$emptyRayon->id}")->assertForbidden();
+        }
+
+        $this->assertDatabaseMissing('rayons', ['code' => 'rayon-terlarang']);
+        $this->assertSame($w['rayonA']->name, $w['rayonA']->fresh()->name);
+        $this->assertDatabaseHas('rayons', ['id' => $emptyRayon->id]);
+    }
+
+    public function test_super_admin_can_assign_rayon_to_orphan_student_account(): void
+    {
+        $w = $this->makeWorld();
+        $orphan = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => null,
+        ]);
+
+        $this->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertRedirect('/login');
+
+        $this->actingAs($orphan)->get('/dashboard')->assertForbidden();
+
+        $passwordBefore = $orphan->password;
+        $studentsBefore = Student::count();
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertRedirect();
+
+        $orphan->refresh();
+
+        $this->assertSame($w['rayonB']->id, $orphan->rayon_id);
+        $this->assertSame('student', $orphan->role);
+        $this->assertNull($orphan->siswa_id);
+        $this->assertSame($passwordBefore, $orphan->password);
+        $this->assertSame('Aktif', $orphan->account_status);
+        $this->assertSame($studentsBefore, Student::count());
+        $this->assertFalse($orphan->student()->exists());
+
+        $this->actingAs($orphan)->get('/dashboard')->assertOk();
+
+        $this->assertSame($w['rayonB']->id, app(CurrentRayon::class)->id());
+
+        $this->actingAs($orphan)
+            ->get('/schedules')
+            ->assertOk()
+            ->assertSee($w['b']['schedule']->title)
+            ->assertDontSee($w['a']['schedule']->title);
+
+        $this->actingAs($orphan)
+            ->get('/events')
+            ->assertOk()
+            ->assertSee($w['b']['event']->title)
+            ->assertDontSee($w['a']['event']->title);
+
+        $attendancePage = $this->actingAs($orphan)
+            ->get('/kehadiran-siswa')
+            ->assertOk()
+            ->assertDontSee($w['b']['student']->full_name);
+
+        $this->assertSame(0, $attendancePage->viewData('attendanceRecap')['Hadir']);
+        $this->assertSame(0, $attendancePage->viewData('attendanceRecap')['Belum Diisi']);
+        $this->assertSame(0, $attendancePage->viewData('attendanceWeekRecap')['Hadir']);
+
+        $this->actingAs($orphan)->get("/students/{$w['b']['student']->id}")->assertNotFound();
+    }
+
+    public function test_assign_rayon_rejects_ineligible_actors_targets_and_rayons(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+        $orphan = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => null,
+        ]);
+        $inactiveRayon = Rayon::create([
+            'name' => 'Rayon Nonaktif',
+            'code' => 'assign-nonaktif',
+            'is_active' => false,
+        ]);
+        $linkedOnlyStudent = Student::create([
+            'rayon_id' => $w['rayonA']->id,
+            'nis' => '900021',
+            'full_name' => 'Siswa Tertaut Satu Arah',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+        $linkedViaSiswaIdOnly = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => $linkedOnlyStudent->id,
+        ]);
+        $linkedViaUserIdStudent = Student::create([
+            'rayon_id' => $w['rayonA']->id,
+            'nis' => '900022',
+            'full_name' => 'Siswa Tertaut User',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+        $linkedViaUserIdOnly = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => null,
+        ]);
+        $linkedViaUserIdStudent->update(['user_id' => $linkedViaUserIdOnly->id]);
+
+        $passwordBefore = $orphan->password;
+        $studentsBefore = Student::count();
+
+        foreach ([$central, $w['adminA'], $w['a']['user']] as $actor) {
+            $this->actingAs($actor)
+                ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+                ->assertForbidden();
+        }
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => 999999])
+            ->assertSessionHasErrors('rayon_id');
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $inactiveRayon->id])
+            ->assertSessionHasErrors('rayon_id');
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$w['a']['user']->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertNotFound();
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$w['adminA']->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertNotFound();
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$linkedViaSiswaIdOnly->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertNotFound();
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$linkedViaUserIdOnly->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertNotFound();
+
+        $orphan->refresh();
+
+        $this->assertNull($orphan->rayon_id);
+        $this->assertSame($passwordBefore, $orphan->password);
+        $this->assertSame('student', $orphan->role);
+        $this->assertSame($studentsBefore, Student::count());
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertRedirect();
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonA']->id])
+            ->assertNotFound();
+
+        $this->assertSame($w['rayonB']->id, $orphan->fresh()->rayon_id);
+        $this->assertSame($studentsBefore, Student::count());
+    }
+
+    public function test_super_admin_rayon_ui_create_edit_and_delete_flows(): void
+    {
+        $w = $this->makeWorld();
+
+        $this->actingAs($w['superAdmin'])
+            ->get('/rayons')
+            ->assertOk()
+            ->assertSee($w['rayonA']->name)
+            ->assertSee($w['rayonB']->name)
+            ->assertSee('Tambah Rayon');
+
+        $this->actingAs($w['superAdmin'])
+            ->post('/rayons', [
+                'name' => 'Rayon UI Baru',
+                'code' => 'rayon-ui-baru',
+                'description' => 'Dibuat lewat UI.',
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('rayons.index'));
+
+        $rayon = Rayon::query()->where('code', 'rayon-ui-baru')->firstOrFail();
+
+        $this->actingAs($w['superAdmin'])
+            ->put("/rayons/{$rayon->id}", [
+                'name' => 'Rayon UI Berubah',
+                'code' => 'rayon-ui-lain',
+                'description' => 'Ubah lewat UI.',
+                'is_active' => '0',
+            ])
+            ->assertRedirect(route('rayons.index'));
+
+        $rayon->refresh();
+
+        $this->assertSame('Rayon UI Berubah', $rayon->name);
+        $this->assertSame('rayon-ui-baru', $rayon->code);
+        $this->assertFalse((bool) $rayon->is_active);
+
+        $this->actingAs($w['superAdmin'])
+            ->get('/rayons')
+            ->assertOk()
+            ->assertSee('Rayon UI Berubah')
+            ->assertSee('Nonaktif');
+
+        $this->actingAs($w['superAdmin'])
+            ->from('/rayons')
+            ->delete("/rayons/{$w['rayonA']->id}")
+            ->assertSessionHasErrors('rayon');
+
+        $this->assertStringContainsString(
+            'Rayon masih memiliki data terkait dan tidak dapat dihapus',
+            session('errors')->first('rayon')
+        );
+
+        $this->assertDatabaseHas('rayons', ['id' => $w['rayonA']->id]);
+
+        $this->actingAs($w['superAdmin'])->delete("/rayons/{$rayon->id}")->assertRedirect(route('rayons.index'));
+
+        $this->assertDatabaseMissing('rayons', ['id' => $rayon->id]);
+    }
+
+    public function test_orphan_assignment_ui_shows_only_eligible_accounts_to_super_admin(): void
+    {
+        $w = $this->makeWorld();
+        $central = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
+        $orphan = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => null,
+            'name' => 'Akun Yatim Uji',
+            'email' => 'yatim.uji@example.test',
+        ]);
+        $inactiveRayon = Rayon::create([
+            'name' => 'Rayon Nonaktif Pilihan',
+            'code' => 'nonaktif-pilihan',
+            'is_active' => false,
+        ]);
+
+        $linkedStudent = Student::create([
+            'rayon_id' => $w['rayonA']->id,
+            'nis' => '900031',
+            'full_name' => 'Siswa Tertaut UI',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+        $linkedViaSiswaId = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => $w['rayonA']->id,
+            'siswa_id' => $linkedStudent->id,
+            'name' => 'Akun Tertaut Siswa',
+            'email' => 'tertut.siswa@example.test',
+        ]);
+
+        $page = $this->actingAs($w['superAdmin'])
+            ->get('/users')
+            ->assertOk()
+            ->assertSee('Akun Siswa Belum Berayor')
+            ->assertSee($orphan->email)
+            ->assertSee('Belum ditetapkan')
+            ->assertSee('Tetapkan Rayon')
+            ->assertDontSee($inactiveRayon->name);
+
+        $this->assertSame(2, substr_count($page->getContent(), $orphan->email));
+        $this->assertSame(1, substr_count($page->getContent(), $linkedViaSiswaId->email));
+
+        $this->actingAs($central)
+            ->get('/users')
+            ->assertOk()
+            ->assertDontSee('Akun Siswa Belum Berayor')
+            ->assertDontSee('Belum ditetapkan')
+            ->assertDontSee('Tetapkan Rayon');
+
+        $this->actingAs($w['superAdmin'])
+            ->post("/users/{$orphan->id}/assign-rayon", ['rayon_id' => $w['rayonB']->id])
+            ->assertRedirect();
+
+        $this->actingAs($w['superAdmin'])
+            ->get('/users')
+            ->assertOk()
+            ->assertSee('Tidak ada akun yatim yang menunggu penetapan.')
+            ->assertDontSee('Belum ditetapkan');
     }
 
     public function test_super_admin_policy_follows_active_rayon_context(): void

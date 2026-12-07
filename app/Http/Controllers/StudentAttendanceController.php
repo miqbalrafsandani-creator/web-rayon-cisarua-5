@@ -30,6 +30,7 @@ class StudentAttendanceController extends Controller
         $rayonId = $this->currentRayon()->id;
 
         $personalId = $request->user()->canManageRayon() ? null : $request->user()->student?->id ?? $request->user()->siswa_id;
+        $recapPersonalId = $request->user()->canManageRayon() ? null : $personalId ?? -1;
 
         $attendanceStudents = Student::query()
             ->forRayon($rayonId)
@@ -65,8 +66,8 @@ class StudentAttendanceController extends Controller
             'attendanceStudents' => $attendanceStudents,
             'attendanceDate' => $attendanceDate,
             'attendanceCategories' => StudentAttendance::CATEGORIES,
-            'attendanceRecap' => $this->attendanceRecap($attendanceDate, $personalId, $rayonId),
-            'attendanceWeekRecap' => $this->weeklyAttendanceRecap($today, $personalId, $rayonId),
+            'attendanceRecap' => $this->attendanceRecap($attendanceDate, $recapPersonalId, $rayonId),
+            'attendanceWeekRecap' => $this->weeklyAttendanceRecap($today, $recapPersonalId, $rayonId),
             'attendanceWeekStart' => $weekStart,
             'attendanceWeekEnd' => $weekStart->copy()->addDays(6),
         ]);
@@ -379,7 +380,7 @@ class StudentAttendanceController extends Controller
             $recap[$category] = (int) ($counts[$category] ?? 0);
         }
 
-        $totalStudents = $studentId !== null ? 1 : Student::query()
+        $totalStudents = $studentId !== null ? ($studentId > 0 ? 1 : 0) : Student::query()
             ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->count();
         $recap['Belum Diisi'] = max($totalStudents - $recordedStudents, 0);

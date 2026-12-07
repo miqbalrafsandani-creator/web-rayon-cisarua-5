@@ -55,6 +55,22 @@ class StudentPolicy
     }
 
     /**
+     * Determine whether the user can manage the linked student account.
+     *
+     * Operator global mengelola akun siswa dari rayon mana pun;
+     * admin rayon hanya siswa di rayonnya sendiri. Kemampuan ini
+     * terpisah dari akses record operasional yang terikat konteks aktif.
+     */
+    public function manageStudentAccount(User $user, Student $student): bool
+    {
+        if ($user->isGlobalOperator()) {
+            return true;
+        }
+
+        return $user->isRayonAdmin() && $student->rayon_id !== null && $student->rayon_id === $user->rayon_id;
+    }
+
+    /**
      * Determine whether the user can restore the model.
      */
     public function restore(User $user, Student $student): bool

@@ -5,10 +5,12 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DutyExecutionController;
 use App\Http\Controllers\DutyScheduleController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\RayonController;
 use App\Http\Controllers\RayonSwitchController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StudentAttendanceController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -19,7 +21,15 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', 'mustChangePassword', 'superAdmin'])->group(function () {
+    Route::resource('rayons', RayonController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('/users/{user}/assign-rayon', [UserController::class, 'assignRayon'])->name('users.assignRayon');
+});
+
+Route::middleware(['auth', 'mustChangePassword', 'globalOperator'])->group(function () {
     Route::post('/rayon/switch', RayonSwitchController::class)->name('rayon.switch');
+    Route::resource('users', UserController::class)->only(['index', 'store', 'update']);
+    Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.resetPassword');
+    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggleStatus');
 });
 
 Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
