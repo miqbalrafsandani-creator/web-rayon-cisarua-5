@@ -14,6 +14,7 @@ use App\Support\CurrentRayon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -1891,6 +1892,92 @@ class RayonAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Tidak ada akun yatim yang menunggu penetapan.')
             ->assertDontSee('Belum ditetapkan');
+    }
+
+    public function test_create_super_admin_command_provisions_first_super_admin_only(): void
+    {
+        $studentsBefore = Student::count();
+
+        $this->artisan('app:create-super-admin')
+            ->expectsQuestion('Nama Super Admin', 'Super Admin Utama')
+            ->expectsQuestion('Email', 'super.utama@example.test')
+            ->expectsQuestion('Username', 'superutama')
+            ->expectsQuestion('Password', 'password123')
+            ->expectsQuestion('Konfirmasi password', 'password123')
+            ->assertExitCode(0);
+
+        $superAdmin = User::query()->where('email', 'super.utama@example.test')->firstOrFail();
+
+        $this->assertSame('super_admin', $superAdmin->role);
+        $this->assertNull($superAdmin->rayon_id);
+        $this->assertNull($superAdmin->siswa_id);
+        $this->assertTrue((bool) $superAdmin->must_change_password);
+        $this->assertTrue(Hash::check('password123', $superAdmin->password));
+        $this->assertSame($studentsBefore, Student::count());
+        $this->assertFalse($superAdmin->student()->exists());
+
+        $this->artisan('app:create-super-admin')->assertExitCode(1);
+
+        $this->assertSame(1, User::query()->where('role', 'super_admin')->count());
+
+        $this->post('/login', [
+            'login' => 'super.utama@example.test',
+            'password' => 'password123',
+        ])->assertRedirect('/password');
+    }
+
+    public function test_create_super_admin_command_rejects_duplicates_and_password_mismatch(): void
+    {
+        User::factory()->create([
+            'email' => 'dup@example.test',
+            'username' => 'dupuser',
+        ]);
+
+        $usersBefore = User::count();
+        $studentsBefore = Student::count();
+
+        $this->artisan('app:create-super-admin')
+            ->expectsQuestion('Nama Super Admin', 'Calon Super')
+            ->expectsQuestion('Email', 'dup@example.test')
+            ->expectsQuestion('Username', 'calonsuper')
+            ->expectsQuestion('Password', 'password123')
+            ->expectsQuestion('Konfirmasi password', 'password123')
+            ->assertExitCode(1);
+
+        $this->artisan('app:create-super-admin')
+            ->expectsQuestion('Nama Super Admin', 'Calon Super')
+            ->expectsQuestion('Email', 'calon.super@example.test')
+            ->expectsQuestion('Username', 'dupuser')
+            ->expectsQuestion('Password', 'password123')
+            ->expectsQuestion('Konfirmasi password', 'password123')
+            ->assertExitCode(1);
+
+        $this->artisan('app:create-super-admin')
+            ->expectsQuestion('Nama Super Admin', 'Calon Super')
+            ->expectsQuestion('Email', 'calon.super@example.test')
+            ->expectsQuestion('Username', 'calonsuper')
+            ->expectsQuestion('Password', 'password123')
+            ->expectsQuestion('Konfirmasi password', 'passwordbeda')
+            ->assertExitCode(1);
+
+        $this->assertSame($usersBefore, User::count());
+        $this->assertSame($studentsBefore, Student::count());
+        $this->assertSame(0, User::query()->where('role', 'super_admin')->count());
+    }
+
+    public function test_operational_policies_reject_unknown_role_directly(): void
+    {
+        $w = $this->makeWorld();
+        $unknown = User::factory()->create(['role' => 'manager', 'rayon_id' => $w['rayonA']->id]);
+
+        $this->assertFalse($unknown->can('viewAny', Schedule::class));
+        $this->assertFalse($unknown->can('viewAny', Event::class));
+        $this->assertFalse($unknown->can('viewAny', DutySchedule::class));
+        $this->assertFalse($unknown->can('view', $w['a']['schedule']));
+        $this->assertFalse($unknown->can('view', $w['a']['event']));
+        $this->assertFalse($unknown->can('view', $w['a']['duty']));
+
+        $this->assertTrue($w['a']['user']->can('viewAny', Schedule::class));
     }
 
     public function test_super_admin_policy_follows_active_rayon_context(): void

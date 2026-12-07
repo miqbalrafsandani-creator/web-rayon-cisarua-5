@@ -15,7 +15,7 @@ class EventPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasKnownRole();
     }
 
     /**
@@ -27,7 +27,8 @@ class EventPolicy
             return $this->canAccessRayon($user, $event->rayon_id);
         }
 
-        return $event->is_published
+        return $user->isStudent()
+            && $event->is_published
             && $this->assignedRayonId($user) !== null
             && $this->assignedRayonId($user) === $event->rayon_id;
     }

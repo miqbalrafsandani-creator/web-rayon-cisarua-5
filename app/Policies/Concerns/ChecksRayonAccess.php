@@ -16,7 +16,7 @@ trait ChecksRayonAccess
      */
     protected function canAccessRayon(User $user, ?int $recordRayonId): bool
     {
-        if ($recordRayonId === null) {
+        if (! $user->hasKnownRole() || $recordRayonId === null) {
             return false;
         }
 
@@ -41,7 +41,7 @@ trait ChecksRayonAccess
      */
     protected function canViewRayonRecord(User $user, ?int $recordRayonId): bool
     {
-        if ($recordRayonId === null) {
+        if (! $user->hasKnownRole() || $recordRayonId === null) {
             return false;
         }
 
@@ -49,7 +49,7 @@ trait ChecksRayonAccess
             return $this->canAccessRayon($user, $recordRayonId);
         }
 
-        return $this->assignedRayonId($user) === $recordRayonId;
+        return $user->isStudent() && $this->assignedRayonId($user) === $recordRayonId;
     }
 
     /**
