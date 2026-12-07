@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -22,6 +23,11 @@ class Event extends Model
     public function rayon(): BelongsTo
     {
         return $this->belongsTo(Rayon::class);
+    }
+
+    public function scopeForRayon(Builder $query, int|Rayon $rayon): Builder
+    {
+        return $query->where('rayon_id', $rayon instanceof Rayon ? $rayon->id : $rayon);
     }
 
     public function creator(): BelongsTo

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,6 +12,11 @@ use Tests\TestCase;
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function defaultRayonId(): int
+    {
+        return Rayon::query()->where('code', 'cisarua-5')->value('id');
+    }
 
     public function test_guest_can_view_login_page(): void
     {
@@ -26,6 +32,7 @@ class AuthenticationTest extends TestCase
         $admin = User::factory()->create([
             'email' => 'admin@example.test',
             'role' => 'admin',
+            'rayon_id' => $this->defaultRayonId(),
             'password' => Hash::make('password-admin'),
         ]);
 
@@ -43,10 +50,12 @@ class AuthenticationTest extends TestCase
         $studentUser = User::factory()->create([
             'nis' => '12345',
             'role' => 'student',
+            'rayon_id' => $this->defaultRayonId(),
             'password' => Hash::make('password-siswa'),
         ]);
 
         $student = Student::create([
+            'rayon_id' => $this->defaultRayonId(),
             'user_id' => $studentUser->id,
             'nis' => '12345',
             'full_name' => 'Siswa Uji',

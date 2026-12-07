@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -38,6 +39,11 @@ class User extends Authenticatable
         return $this->belongsTo(Rayon::class);
     }
 
+    public function scopeForRayon(Builder $query, int|Rayon $rayon): Builder
+    {
+        return $query->where('rayon_id', $rayon instanceof Rayon ? $rayon->id : $rayon);
+    }
+
     public function student(): HasOne
     {
         return $this->hasOne(Student::class);
@@ -63,8 +69,35 @@ class User extends Authenticatable
         return $this->hasMany(Event::class, 'created_by');
     }
 
-    public function isAdmin(): bool
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === 'super_admin';
+    }
+
+    public function isRayonAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function isStudent(): bool
+    {
+        return $this->role === 'student';
+    }
+
+    /**
+     * Pengguna yang boleh mengelola data pada rayon konteksnya:
+     * admin rayon pada rayon miliknya, Super Admin pada rayon aktifnya.
+     */
+    public function canManageRayon(): bool
+    {
+        return $this->isRayonAdmin() || $this->isSuperAdmin();
+    }
+
+    /**
+     * Alias lama untuk pengguna pengelola (admin rayon atau Super Admin).
+     */
+    public function isAdmin(): bool
+    {
+        return $this->canManageRayon();
     }
 }

@@ -21,7 +21,7 @@
 
     <article class="panel mt-5 overflow-hidden">
         @if ($event->banner_path)
-            <img src="{{ asset('storage/'.$event->banner_path) }}" alt="{{ $event->title }}" class="max-h-96 w-full object-cover">
+            <img src="{{ route('events.banner', $event) }}" alt="{{ $event->title }}" class="max-h-96 w-full object-cover">
         @endif
         <div class="p-6 sm:p-8">
             <p class="eyebrow">

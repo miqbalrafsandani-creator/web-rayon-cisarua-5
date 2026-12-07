@@ -1,13 +1,19 @@
 @php
     $selectedStudent = null;
+    $rayonId = $duty->rayon_id ?? app(\App\Support\CurrentRayon::class)->id();
 
     if (old('student_id')) {
-        $selectedStudent = \App\Models\Student::find(old('student_id'));
+        $selectedStudent = \App\Models\Student::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
+            ->find(old('student_id'));
     } elseif (isset($duty)) {
         $selectedStudent = $duty->student;
 
         if (! $selectedStudent && $duty->members) {
-            $selectedStudent = \App\Models\Student::where('full_name', $duty->members)->first();
+            $selectedStudent = \App\Models\Student::query()
+                ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
+                ->where('full_name', $duty->members)
+                ->first();
         }
     }
 @endphp

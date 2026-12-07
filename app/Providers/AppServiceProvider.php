@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\CurrentRayon;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,7 +15,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Scoped (bukan singleton): konteks rayon hanya berlaku dalam satu
+        // request/job. Pada runtime proses panjang (mis. Octane), instance
+        // scoped dibersihkan di batas antar-request sehingga konteks rayon
+        // tidak terbawa ke request berikutnya.
+        $this->app->scoped(CurrentRayon::class);
     }
 
     /**

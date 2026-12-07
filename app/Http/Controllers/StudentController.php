@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\DutySchedule;
+use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\CurrentRayon;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,8 +36,8 @@ class StudentController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
-        if (! $request->user()->isAdmin()) {
-            $own = $request->user()->student;
+        if (! $request->user()->canManageRayon()) {
+            $own = $request->user()->student ?? $request->user()->siswa;
 
             if ($own) {
                 return redirect()->route('students.show', $own);
@@ -44,7 +46,10 @@ class StudentController extends Controller
             abort(403);
         }
 
+        $rayonId = $this->currentRayon()->id;
+
         $students = Student::query()
+            ->forRayon($rayonId)
             ->with('user')
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->string('search')->toString();
@@ -60,9 +65,10 @@ class StudentController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $rombels = Student::query()->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel');
+        $rombels = Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel');
 
         $unaccountedStudents = Student::query()
+            ->forRayon($rayonId)
             ->whereNull('user_id')
             ->whereDoesntHave('account')
             ->when($request->filled('acc_class_level'), fn ($query) => $query->where('class_level', $request->string('acc_class_level')->toString()))
@@ -87,6 +93,8 @@ class StudentController extends Controller
         $keyword = trim((string) $request->query('q', ''));
 
         $students = Student::query()
+            ->forRayon($this->currentRayon()->id)
+            ->when(! $request->user()->canManageRayon(), fn ($query) => $query->whereKey($request->user()->student?->id ?? $request->user()->siswa_id ?? -1))
             ->when($keyword !== '', function ($query) use ($keyword) {
                 $query->where(function ($query) use ($keyword) {
                     $query->where('full_name', 'like', "%{$keyword}%")
@@ -106,6 +114,8 @@ class StudentController extends Controller
             'nis.unique' => self::NIS_TAKEN_MESSAGE,
         ]);
 
+        $data['rayon_id'] = $this->currentRayon()->id;
+
         $student = Student::create($data);
 
         $this->createStudentAccount($student, $data);
@@ -115,13 +125,9 @@ class StudentController extends Controller
 
     public function show(Student $student): View
     {
-        if (! auth()->user()->isAdmin()) {
-            $own = auth()->user()->student;
+        abort_unless(auth()->user()->can('view', $student), 404);
 
-            if (! $own || $own->id !== $student->id) {
-                abort(403);
-            }
-        }
+        $rayonId = $this->currentRayon()->id;
 
         $weekdayOrder = [
             'Senin' => 0,
@@ -147,6 +153,7 @@ class StudentController extends Controller
 
         $rayonDuties = $prepareDuties(
             DutySchedule::query()
+                ->forRayon($rayonId)
                 ->where('type', 'rayon')
                 ->whereNull('file_path')
                 ->where(fn ($query) => $query->where('student_id', $student->id)->orWhere('members', 'like', "%{$student->full_name}%"))
@@ -157,6 +164,7 @@ class StudentController extends Controller
 
         $toiletDuties = $prepareDuties(
             DutySchedule::query()
+                ->forRayon($rayonId)
                 ->where('type', 'toilet')
                 ->whereNull('file_path')
                 ->where(fn ($query) => $query->where('student_id', $student->id)->orWhere('members', 'like', "%{$student->full_name}%"))
@@ -187,11 +195,15 @@ class StudentController extends Controller
 
     public function edit(Student $student): View
     {
+        abort_unless(auth()->user()->can('update', $student), 404);
+
         return view('students.edit', compact('student'));
     }
 
     public function update(Request $request, Student $student): RedirectResponse
     {
+        abort_unless($request->user()->can('update', $student), 404);
+
         $data = $request->validate($this->rules($request, $student), [
             'nis.unique' => self::NIS_TAKEN_MESSAGE,
         ]);
@@ -205,6 +217,8 @@ class StudentController extends Controller
 
     public function destroy(Student $student): RedirectResponse
     {
+        abort_unless(auth()->user()->can('delete', $student), 404);
+
         $student->delete();
 
         return to_route('students.index')->with('success', 'Data siswa berhasil dihapus.');
@@ -236,11 +250,20 @@ class StudentController extends Controller
      */
     private function createStudentAccount(Student $student, array $data): void
     {
+        if ($student->account !== null) {
+            if ($student->user_id === null) {
+                $student->update(['user_id' => $student->account->id]);
+            }
+
+            return;
+        }
+
         if ($student->user_id !== null || empty($data['account_email'] ?? null)) {
             return;
         }
 
         $user = User::create([
+            'rayon_id' => $student->rayon_id,
             'name' => $student->full_name,
             'email' => $data['account_email'],
             'nis' => $student->nis,
@@ -257,13 +280,21 @@ class StudentController extends Controller
 
     public function resetPassword(Student $student): RedirectResponse
     {
-        if ($student->user === null) {
+        abort_unless(auth()->user()->can('update', $student), 404);
+
+        $account = $student->account ?? $student->user;
+
+        if ($account === null) {
             return back()->withErrors(['password' => 'Siswa ini belum memiliki akun login.']);
+        }
+
+        if ($student->user_id === null) {
+            $student->update(['user_id' => $account->id]);
         }
 
         $temporaryPassword = Str::random(10);
 
-        $student->user->update([
+        $account->update([
             'password' => Hash::make($temporaryPassword),
             'must_change_password' => true,
         ]);
@@ -273,6 +304,8 @@ class StudentController extends Controller
 
     public function storeAccount(Student $student): RedirectResponse
     {
+        abort_unless(auth()->user()->can('update', $student), 404);
+
         $credentials = $this->generateAccountFor($student);
 
         if ($credentials === null) {
@@ -286,16 +319,18 @@ class StudentController extends Controller
 
     public function generateAccounts(Request $request): RedirectResponse
     {
+        $rayonId = $this->currentRayon()->id;
+
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
-            'student_ids.*' => ['required', 'integer', 'exists:students,id'],
+            'student_ids.*' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
         ]);
 
         $created = [];
         $skipped = 0;
 
         foreach (array_unique($data['student_ids']) as $studentId) {
-            $student = Student::findOrFail($studentId);
+            $student = Student::query()->forRayon($rayonId)->findOrFail($studentId);
             $credentials = $this->generateAccountFor($student);
 
             if ($credentials === null) {
@@ -314,6 +349,8 @@ class StudentController extends Controller
 
     public function toggleAccountStatus(Student $student): RedirectResponse
     {
+        abort_unless(auth()->user()->can('update', $student), 404);
+
         $user = $student->account ?? $student->user;
 
         if ($user === null) {
@@ -345,6 +382,7 @@ class StudentController extends Controller
         $temporaryPassword = Str::random(12);
 
         $user = User::create([
+            'rayon_id' => $student->rayon_id,
             'name' => $student->full_name,
             'email' => $email,
             'nis' => $student->nis,
@@ -363,6 +401,18 @@ class StudentController extends Controller
             'username' => $student->nis,
             'password' => $temporaryPassword,
         ];
+    }
+
+    /**
+     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
+     */
+    private function currentRayon(): Rayon
+    {
+        $rayon = app(CurrentRayon::class)->get();
+
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+
+        return $rayon;
     }
 
     /**

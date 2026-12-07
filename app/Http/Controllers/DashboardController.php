@@ -6,6 +6,7 @@ use App\Models\DutySchedule;
 use App\Models\Event;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Support\CurrentRayon;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
@@ -15,7 +16,14 @@ class DashboardController extends Controller
     {
         $today = Carbon::today()->locale('id');
 
+        $currentRayon = app(CurrentRayon::class)->get();
+
+        abort_if($currentRayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+
+        $rayonId = $currentRayon->id;
+
         $todayDuties = DutySchedule::query()
+            ->forRayon($rayonId)
             ->where('day', $today->dayName)
             ->where('is_active', true)
             ->with([
@@ -24,7 +32,7 @@ class DashboardController extends Controller
             ])
             ->get();
 
-        $personalStudent = auth()->user()?->isAdmin() ? null : auth()->user()?->student;
+        $personalStudent = auth()->user()?->canManageRayon() ? null : auth()->user()?->student;
 
         if ($personalStudent) {
             $todayDuties = $todayDuties->where('student_id', $personalStudent->id)->values();
@@ -41,6 +49,7 @@ class DashboardController extends Controller
         })->values();
 
         $attendanceTodayCounts = StudentAttendance::query()
+            ->forRayon($rayonId)
             ->whereDate('attendance_date', $today)
             ->select('category')
             ->selectRaw('COUNT(DISTINCT siswa_id) as total')
@@ -48,6 +57,7 @@ class DashboardController extends Controller
             ->pluck('total', 'category');
 
         $attendanceTodayRecorded = StudentAttendance::query()
+            ->forRayon($rayonId)
             ->whereDate('attendance_date', $today)
             ->distinct()
             ->count('siswa_id');
@@ -58,21 +68,23 @@ class DashboardController extends Controller
             $attendanceToday[$category] = (int) ($attendanceTodayCounts[$category] ?? 0);
         }
 
-        $attendanceToday['Belum Diisi'] = max(Student::count() - $attendanceTodayRecorded, 0);
+        $attendanceToday['Belum Diisi'] = max(Student::query()->forRayon($rayonId)->count() - $attendanceTodayRecorded, 0);
 
         $personalDuties = $personalStudent
             ? $todayDuties->where('student_id', $personalStudent->id)->values()
             : collect();
 
         return view('dashboard', [
-            'totalStudents' => Student::count(),
+            'totalStudents' => Student::query()->forRayon($rayonId)->count(),
             'classDistribution' => Student::query()
+                ->forRayon($rayonId)
                 ->select('class_level')
                 ->selectRaw('COUNT(*) as total')
                 ->groupBy('class_level')
                 ->orderBy('class_level')
                 ->pluck('total', 'class_level'),
             'majorDistribution' => Student::query()
+                ->forRayon($rayonId)
                 ->select('major')
                 ->selectRaw('COUNT(*) as total')
                 ->groupBy('major')
@@ -83,7 +95,9 @@ class DashboardController extends Controller
             'attendanceToday' => $attendanceToday,
             'personalStudent' => $personalStudent,
             'personalDuties' => $personalDuties,
-            'upcomingEvents' => Event::where('is_published', true)
+            'upcomingEvents' => Event::query()
+                ->forRayon($rayonId)
+                ->where('is_published', true)
                 ->where('starts_at', '>=', now())
                 ->orderBy('starts_at')
                 ->take(5)

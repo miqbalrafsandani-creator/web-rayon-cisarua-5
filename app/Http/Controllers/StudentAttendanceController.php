@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\StudentAttendance;
+use App\Support\CurrentRayon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,11 +27,14 @@ class StudentAttendanceController extends Controller
         $today = Carbon::today()->locale('id');
         $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
 
-        $personalId = $request->user()->isAdmin() ? null : $request->user()->student?->id;
+        $rayonId = $this->currentRayon()->id;
+
+        $personalId = $request->user()->canManageRayon() ? null : $request->user()->student?->id ?? $request->user()->siswa_id;
 
         $attendanceStudents = Student::query()
+            ->forRayon($rayonId)
             ->with(['attendances' => fn ($query) => $query->whereDate('attendance_date', $attendanceDate)])
-            ->when(! $request->user()->isAdmin(), fn ($query) => $query->whereKey($personalId ?? -1))
+            ->when(! $request->user()->canManageRayon(), fn ($query) => $query->whereKey($personalId ?? -1))
             ->when($request->filled('att_search'), function ($query) use ($request) {
                 $search = $request->string('att_search')->toString();
                 $query->where(function ($query) use ($search) {
@@ -56,12 +61,12 @@ class StudentAttendanceController extends Controller
             ->withQueryString();
 
         return view('attendances.index', [
-            'rombels' => Student::query()->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
+            'rombels' => Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
             'attendanceStudents' => $attendanceStudents,
             'attendanceDate' => $attendanceDate,
             'attendanceCategories' => StudentAttendance::CATEGORIES,
-            'attendanceRecap' => $this->attendanceRecap($attendanceDate, $personalId),
-            'attendanceWeekRecap' => $this->weeklyAttendanceRecap($today, $personalId),
+            'attendanceRecap' => $this->attendanceRecap($attendanceDate, $personalId, $rayonId),
+            'attendanceWeekRecap' => $this->weeklyAttendanceRecap($today, $personalId, $rayonId),
             'attendanceWeekStart' => $weekStart,
             'attendanceWeekEnd' => $weekStart->copy()->addDays(6),
         ]);
@@ -70,8 +75,10 @@ class StudentAttendanceController extends Controller
     public function bulkIndex(Request $request): View
     {
         $attendanceDate = $this->selectedAttendanceDate($request);
+        $rayonId = $this->currentRayon()->id;
 
         $bulkStudents = Student::query()
+            ->forRayon($rayonId)
             ->with(['attendances' => fn ($query) => $query->whereDate('attendance_date', $attendanceDate)])
             ->when($request->filled('bulk_search'), function ($query) use ($request) {
                 $search = $request->string('bulk_search')->toString();
@@ -87,7 +94,7 @@ class StudentAttendanceController extends Controller
             ->get();
 
         return view('attendances.bulk', [
-            'rombels' => Student::query()->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
+            'rombels' => Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
             'bulkStudents' => $bulkStudents,
             'attendanceDate' => $attendanceDate,
         ]);
@@ -99,7 +106,7 @@ class StudentAttendanceController extends Controller
             'student_id' => [
                 'required',
                 'integer',
-                'exists:students,id',
+                Rule::exists('students', 'id')->where('rayon_id', $this->currentRayon()->id),
                 Rule::unique('student_attendances', 'siswa_id')
                     ->where(fn ($query) => $query->whereDate('attendance_date', $request->input('attendance_date'))),
             ],
@@ -132,8 +139,23 @@ class StudentAttendanceController extends Controller
         ]);
 
         $date = Carbon::parse($data['attendance_date'])->format('Y-m-d');
+        $rayonId = $this->currentRayon()->id;
 
-        $saved = DB::transaction(function () use ($data, $date, $request) {
+        $candidateIds = collect($data['attendances'] ?? [])
+            ->filter(fn ($row) => ! empty($row['category'] ?? null))
+            ->keys()
+            ->map(fn ($id) => (int) $id);
+
+        $validStudentIds = Student::query()
+            ->forRayon($rayonId)
+            ->whereIn('id', $candidateIds)
+            ->pluck('id');
+
+        if ($validStudentIds->count() !== $candidateIds->count()) {
+            return back()->withErrors(['attendances' => 'Sebagian siswa yang dipilih tidak berada di rayon aktif.'])->withInput();
+        }
+
+        $saved = DB::transaction(function () use ($data, $date, $request, $rayonId) {
             $count = 0;
 
             foreach ($data['attendances'] ?? [] as $studentId => $row) {
@@ -142,6 +164,7 @@ class StudentAttendanceController extends Controller
                 }
 
                 $attendance = StudentAttendance::query()
+                    ->forRayon($rayonId)
                     ->where('siswa_id', (int) $studentId)
                     ->whereDate('attendance_date', $date)
                     ->first();
@@ -176,11 +199,13 @@ class StudentAttendanceController extends Controller
     {
         $date = $this->selectedAttendanceDate($request);
         $category = trim((string) $request->query('att_category', ''));
+        $rayonId = $this->currentRayon()->id;
 
         $rows = [];
 
         if ($category === 'belum') {
             $students = Student::query()
+                ->forRayon($rayonId)
                 ->whereDoesntHave('attendances', fn ($query) => $query->whereDate('attendance_date', $date))
                 ->when($request->filled('att_search'), function ($query) use ($request) {
                     $search = $request->string('att_search')->toString();
@@ -200,6 +225,7 @@ class StudentAttendanceController extends Controller
             }
         } else {
             $attendances = StudentAttendance::query()
+                ->forRayon($rayonId)
                 ->with(['student', 'recordedBy'])
                 ->whereDate('attendance_date', $date)
                 ->when($category !== '', fn ($query) => $query->where('category', $category))
@@ -246,6 +272,8 @@ class StudentAttendanceController extends Controller
 
     public function edit(StudentAttendance $attendance): View
     {
+        abort_unless(auth()->user()->can('view', $attendance), 404);
+
         $attendance->load('student');
 
         return view('attendances.edit', compact('attendance'));
@@ -253,6 +281,8 @@ class StudentAttendanceController extends Controller
 
     public function update(Request $request, StudentAttendance $attendance): RedirectResponse
     {
+        abort_unless($request->user()->can('update', $attendance), 404);
+
         $request->merge(['siswa_id' => $attendance->siswa_id]);
 
         $data = $request->validate([
@@ -281,11 +311,25 @@ class StudentAttendanceController extends Controller
 
     public function destroy(StudentAttendance $attendance): RedirectResponse
     {
+        abort_unless(auth()->user()->can('delete', $attendance), 404);
+
         $date = $attendance->attendance_date->format('Y-m-d');
         $attendance->delete();
 
         return to_route('attendances.index', ['att_date' => $date])
             ->with('success', 'Kehadiran siswa berhasil dihapus.');
+    }
+
+    /**
+     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
+     */
+    private function currentRayon(): Rayon
+    {
+        $rayon = app(CurrentRayon::class)->get();
+
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+
+        return $rayon;
     }
 
     /**
@@ -311,9 +355,10 @@ class StudentAttendanceController extends Controller
      *
      * @return array<string, int>
      */
-    private function attendanceRecap(Carbon $date, ?int $studentId = null): array
+    private function attendanceRecap(Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $counts = StudentAttendance::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->whereDate('attendance_date', $date)
             ->when($studentId !== null, fn ($query) => $query->where('siswa_id', $studentId))
             ->select('category')
@@ -322,6 +367,7 @@ class StudentAttendanceController extends Controller
             ->pluck('total', 'category');
 
         $recordedStudents = StudentAttendance::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->whereDate('attendance_date', $date)
             ->when($studentId !== null, fn ($query) => $query->where('siswa_id', $studentId))
             ->distinct()
@@ -333,7 +379,9 @@ class StudentAttendanceController extends Controller
             $recap[$category] = (int) ($counts[$category] ?? 0);
         }
 
-        $totalStudents = $studentId !== null ? 1 : Student::count();
+        $totalStudents = $studentId !== null ? 1 : Student::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
+            ->count();
         $recap['Belum Diisi'] = max($totalStudents - $recordedStudents, 0);
 
         return $recap;
@@ -344,9 +392,10 @@ class StudentAttendanceController extends Controller
      *
      * @return array<string, int>
      */
-    private function weeklyAttendanceRecap(Carbon $date, ?int $studentId = null): array
+    private function weeklyAttendanceRecap(Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $counts = StudentAttendance::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->forWeek($date)
             ->when($studentId !== null, fn ($query) => $query->where('siswa_id', $studentId))
             ->select('category')

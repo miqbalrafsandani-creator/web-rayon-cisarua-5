@@ -40,6 +40,13 @@ class DutyExecution extends Model
         return $query->where('week_start', $date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
     }
 
+    public function scopeForRayon(Builder $query, int|Rayon $rayon): Builder
+    {
+        $rayonId = $rayon instanceof Rayon ? $rayon->id : $rayon;
+
+        return $query->whereHas('student', fn (Builder $studentQuery) => $studentQuery->where('students.rayon_id', $rayonId));
+    }
+
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'siswa_id');

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\DutyExecution;
 use App\Models\DutySchedule;
+use App\Models\Rayon;
 use App\Models\Student;
+use App\Support\CurrentRayon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -20,6 +22,7 @@ class DutyScheduleController extends Controller
     public function index(Request $request): View
     {
         $duties = DutySchedule::query()
+            ->forRayon($this->currentRayon()->id)
             ->withCount('downloads')
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->type))
             ->when($request->filled('day'), fn ($query) => $query->where('day', $request->day))
@@ -89,9 +92,11 @@ class DutyScheduleController extends Controller
         $weekEnd = $weekStart->copy()->addDays(6);
         $weekday = $selectedDate->locale('id')->dayName;
 
-        $personalId = $request->user()->isAdmin() ? null : ($request->user()->student?->id ?? -1);
+        $rayonId = $this->currentRayon()->id;
+        $personalId = $request->user()->canManageRayon() ? null : ($request->user()->student?->id ?? $request->user()->siswa_id ?? -1);
 
         $studentDuties = DutySchedule::query()
+            ->forRayon($rayonId)
             ->where('type', $type)
             ->whereNull('file_path')
             ->when($personalId !== null, fn ($query) => $query->where('student_id', $personalId))
@@ -131,6 +136,7 @@ class DutyScheduleController extends Controller
             ->values();
 
         $fileDuties = DutySchedule::query()
+            ->forRayon($rayonId)
             ->withCount('downloads')
             ->where('type', $type)
             ->whereNotNull('file_path')
@@ -144,7 +150,7 @@ class DutyScheduleController extends Controller
             'selectedDay' => $selectedDay,
             'weekStart' => $weekStart,
             'weekEnd' => $weekEnd,
-            'dutyRecap' => $this->dutyRecap($type, $selectedDate, $personalId),
+            'dutyRecap' => $this->dutyRecap($type, $selectedDate, $personalId, $rayonId),
         ]);
     }
 
@@ -159,8 +165,11 @@ class DutyScheduleController extends Controller
 
         $search = trim((string) $request->query('search', ''));
 
+        $rayonId = $this->currentRayon()->id;
+
         if (! in_array($selectedDay, $weekdays, true) && $search !== '') {
             $matchedSchedule = DutySchedule::query()
+                ->forRayon($rayonId)
                 ->where('type', $type)
                 ->whereNull('file_path')
                 ->where(function ($query) use ($search) {
@@ -185,7 +194,7 @@ class DutyScheduleController extends Controller
             ? $this->occurrenceDateForDay($selectedDay)
             : $this->selectedDate($request, Carbon::yesterday()->locale('id'));
 
-        $personalId = $request->user()->isAdmin() ? null : ($request->user()->student?->id ?? -1);
+        $personalId = $request->user()->canManageRayon() ? null : ($request->user()->student?->id ?? $request->user()->siswa_id ?? -1);
 
         $rangeStart = $recapDate->copy()->startOfDay();
         $rangeEnd = $rangeStart->copy();
@@ -207,6 +216,7 @@ class DutyScheduleController extends Controller
         $rows = [];
 
         $executions = DutyExecution::query()
+            ->forRayon($rayonId)
             ->where('type', $type)
             ->when($personalId !== null, fn ($query) => $query->where('siswa_id', $personalId))
             ->whereDate('execution_date', '>=', $rangeStart)
@@ -237,6 +247,7 @@ class DutyScheduleController extends Controller
         }
 
         $schedules = DutySchedule::query()
+            ->forRayon($rayonId)
             ->where('type', $type)
             ->whereNull('file_path')
             ->when($personalId !== null, fn ($query) => $query->where('student_id', $personalId))
@@ -312,8 +323,8 @@ class DutyScheduleController extends Controller
             'recapDate' => $recapDate,
             'recapWeekStart' => $recapDate->copy()->startOfWeek(Carbon::MONDAY),
             'recapWeekEnd' => $recapDate->copy()->startOfWeek(Carbon::MONDAY)->addDays(6),
-            'recap' => $this->dutyRecap($type, $recapDate, $personalId),
-            'rombels' => Student::query()->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
+            'recap' => $this->dutyRecap($type, $recapDate, $personalId, $rayonId),
+            'rombels' => Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel'),
             'statuses' => DutyExecution::STATUSES,
         ]);
     }
@@ -333,9 +344,11 @@ class DutyScheduleController extends Controller
         $weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
         $selectedDay = trim((string) $request->query('day', ''));
         $search = trim((string) $request->query('search', ''));
+        $rayonId = $this->currentRayon()->id;
 
         if (! in_array($selectedDay, $weekdays, true) && $search !== '') {
             $matchedSchedule = DutySchedule::query()
+                ->forRayon($rayonId)
                 ->where('type', $type)
                 ->whereNull('file_path')
                 ->where(function ($query) use ($search) {
@@ -376,6 +389,7 @@ class DutyScheduleController extends Controller
         $executionKeys = [];
 
         $executions = DutyExecution::query()
+            ->forRayon($rayonId)
             ->where('type', $type)
             ->whereDate('execution_date', $date)
             ->with(['student', 'recordedBy'])
@@ -404,6 +418,7 @@ class DutyScheduleController extends Controller
         }
 
         $schedules = DutySchedule::query()
+            ->forRayon($rayonId)
             ->where('type', $type)
             ->whereNull('file_path')
             ->where(function ($query) use ($date, $weekday) {
@@ -473,12 +488,13 @@ class DutyScheduleController extends Controller
      *
      * @return array<string, int>
      */
-    private function dutyRecap(string $type, Carbon $date, ?int $studentId = null): array
+    private function dutyRecap(string $type, Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY);
         $weekEnd = $weekStart->copy()->addDays(6);
 
         $scheduledStudentIds = DutySchedule::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->where('type', $type)
             ->whereNull('file_path')
             ->whereNotNull('student_id')
@@ -493,6 +509,7 @@ class DutyScheduleController extends Controller
             ->unique();
 
         $counts = DutyExecution::query()
+            ->when($rayonId !== null, fn ($query) => $query->forRayon($rayonId))
             ->where('type', $type)
             ->forWeek($date)
             ->whereIn('siswa_id', $scheduledStudentIds)
@@ -540,6 +557,7 @@ class DutyScheduleController extends Controller
         }
 
         $data['is_active'] = $request->boolean('is_active');
+        $data['rayon_id'] = $this->currentRayon()->id;
         $duty = DutySchedule::create($data);
 
         return $this->redirectWithDate($request, $duty->type, $this->scheduleRedirectDate($duty))->with('success', 'Jadwal piket berhasil ditambahkan.');
@@ -579,15 +597,19 @@ class DutyScheduleController extends Controller
 
     public function download(Request $request, DutySchedule $duty): StreamedResponse
     {
-        abort_unless($duty->file_path && Storage::disk('public')->exists($duty->file_path), 404);
+        abort_unless($request->user()->can('view', $duty), 404);
+
+        abort_unless($duty->file_path && Storage::disk('local')->exists($duty->file_path), 404);
 
         $duty->downloads()->firstOrCreate(['user_id' => $request->user()->id]);
 
-        return Storage::disk('public')->download($duty->file_path, $duty->file_name);
+        return Storage::disk('local')->download($duty->file_path, $duty->file_name);
     }
 
     public function edit(DutySchedule $duty): View
     {
+        abort_unless(auth()->user()->can('update', $duty), 404);
+
         $rawDate = trim((string) request()->query('execution_date', ''));
 
         try {
@@ -607,6 +629,8 @@ class DutyScheduleController extends Controller
 
     public function update(Request $request, DutySchedule $duty): RedirectResponse
     {
+        abort_unless($request->user()->can('update', $duty), 404);
+
         if ($duty->file_path === null || $request->filled('student_id')) {
             return $this->updateStudentDuty($request, $duty);
         }
@@ -638,8 +662,10 @@ class DutyScheduleController extends Controller
      */
     private function updateStudentDuty(Request $request, DutySchedule $duty): RedirectResponse
     {
+        $rayonId = $this->currentRayon()->id;
+
         $data = $request->validate([
-            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
             'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['nullable', 'boolean'],
@@ -648,11 +674,11 @@ class DutyScheduleController extends Controller
             'execution_notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $student = Student::findOrFail($data['student_id']);
+        $student = Student::query()->forRayon($rayonId)->findOrFail($data['student_id']);
 
         $redirectDate = $this->occurrenceDateForDay($data['day'])->format('Y-m-d');
 
-        DB::transaction(function () use ($duty, $data, $student, $request, &$redirectDate) {
+        DB::transaction(function () use ($duty, $data, $student, $request, $rayonId, &$redirectDate) {
             $duty->update([
                 'student_id' => $student->id,
                 'day' => $data['day'],
@@ -670,6 +696,7 @@ class DutyScheduleController extends Controller
                 $redirectDate = $executionDate;
 
                 $execution = DutyExecution::query()
+                    ->forRayon($rayonId)
                     ->where('siswa_id', $student->id)
                     ->where('type', $duty->type)
                     ->whereDate('execution_date', $executionDate)
@@ -701,10 +728,12 @@ class DutyScheduleController extends Controller
 
     public function destroy(Request $request, DutySchedule $duty): RedirectResponse
     {
+        abort_unless($request->user()->can('delete', $duty), 404);
+
         $type = $duty->type;
 
         if ($duty->file_path) {
-            Storage::disk('public')->delete($duty->file_path);
+            Storage::disk('local')->delete($duty->file_path);
         }
 
         $duty->downloads()->delete();
@@ -727,13 +756,14 @@ class DutyScheduleController extends Controller
         $defaultTitle = $isRayon ? 'Jadwal Piket Rayon' : 'Jadwal Piket Toilet';
 
         DutySchedule::create([
+            'rayon_id' => $this->currentRayon()->id,
             'type' => $type,
             'day' => $today->locale('id')->dayName,
             'duty_date' => $today,
             'rombel' => $data['rombel'] ?? 'Semua Rombel',
             'members' => $data['notes'] ?? $defaultTitle,
             'notes' => $data['notes'] ?? null,
-            'file_path' => $file->store('duties', 'public'),
+            'file_path' => $file->store('duties', 'local'),
             'file_name' => $file->getClientOriginalName(),
             'is_active' => true,
         ]);
@@ -743,16 +773,19 @@ class DutyScheduleController extends Controller
 
     private function storeStudentDuty(Request $request, string $type): RedirectResponse
     {
+        $rayonId = $this->currentRayon()->id;
+
         $data = $request->validate([
-            'student_id' => ['required', 'integer', 'exists:students,id'],
+            'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
             'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat'],
             'execution_status' => ['nullable', Rule::in(DutyExecution::STATUSES)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $student = Student::findOrFail($data['student_id']);
+        $student = Student::query()->forRayon($rayonId)->findOrFail($data['student_id']);
 
         $duty = DutySchedule::create([
+            'rayon_id' => $rayonId,
             'student_id' => $student->id,
             'type' => $type,
             'day' => $data['day'],
@@ -778,6 +811,18 @@ class DutyScheduleController extends Controller
         }
 
         return $this->redirectWithDate($request, $type, $date)->with('success', 'Data siswa piket berhasil ditambahkan.');
+    }
+
+    /**
+     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
+     */
+    private function currentRayon(): Rayon
+    {
+        $rayon = app(CurrentRayon::class)->get();
+
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+
+        return $rayon;
     }
 
     /**

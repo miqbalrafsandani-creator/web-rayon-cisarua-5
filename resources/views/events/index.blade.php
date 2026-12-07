@@ -21,7 +21,7 @@
             <div class="flex min-w-0 flex-col gap-5 sm:flex-row">
                 <a href="{{ route('events.show', $event) }}" class="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-amber-50 text-xs font-medium text-amber-700 ring-1 ring-amber-600/15 ring-inset sm:w-44">
                     @if ($event->banner_path)
-                        <img src="{{ asset('storage/'.$event->banner_path) }}" alt="{{ $event->title }}" class="h-full w-full object-cover">
+                        <img src="{{ route('events.banner', $event) }}" alt="{{ $event->title }}" class="h-full w-full object-cover">
                     @else
                         <span class="flex flex-col items-center gap-1.5 text-muted">
                             <i data-lucide="image" class="h-6 w-6"></i>

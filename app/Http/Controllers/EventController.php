@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Event;
+use App\Models\Rayon;
+use App\Support\CurrentRayon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -15,7 +17,8 @@ class EventController extends Controller
     public function index(Request $request): View
     {
         $events = Event::query()
-            ->when(! $request->user()?->isAdmin(), fn ($query) => $query->where('is_published', true))
+            ->forRayon($this->currentRayon()->id)
+            ->when(! $request->user()?->canManageRayon(), fn ($query) => $query->where('is_published', true))
             ->latest('starts_at')
             ->paginate(10);
 
@@ -43,15 +46,16 @@ class EventController extends Controller
         ]);
 
         if ($request->hasFile('banner')) {
-            $data['banner_path'] = $request->file('banner')->store('events', 'public');
+            $data['banner_path'] = $request->file('banner')->store('events', 'local');
         }
         if ($request->hasFile('attachment')) {
             $attachment = $request->file('attachment');
-            $data['attachment_path'] = $attachment->store('events/attachments', 'public');
+            $data['attachment_path'] = $attachment->store('events/attachments', 'local');
             $data['attachment_name'] = $attachment->getClientOriginalName();
         }
 
         $data['created_by'] = $request->user()->id;
+        $data['rayon_id'] = $this->currentRayon()->id;
         $data['is_published'] = $request->has('is_published') ? $request->boolean('is_published') : true;
         unset($data['banner'], $data['attachment']);
 
@@ -62,18 +66,22 @@ class EventController extends Controller
 
     public function show(Request $request, Event $event): View
     {
-        abort_unless($event->is_published || $request->user()?->isAdmin(), 404);
+        abort_unless($request->user()->can('view', $event), 404);
 
         return view('events.show', compact('event'));
     }
 
     public function edit(Event $event): View
     {
+        abort_unless(auth()->user()->can('update', $event), 404);
+
         return view('events.edit', compact('event'));
     }
 
     public function update(Request $request, Event $event): RedirectResponse
     {
+        abort_unless($request->user()->can('update', $event), 404);
+
         $this->mergeDateAndTimeIntoStartsAt($request);
 
         $data = $request->validate([
@@ -89,16 +97,16 @@ class EventController extends Controller
 
         if ($request->hasFile('banner')) {
             if ($event->banner_path) {
-                Storage::disk('public')->delete($event->banner_path);
+                Storage::disk('local')->delete($event->banner_path);
             }
-            $data['banner_path'] = $request->file('banner')->store('events', 'public');
+            $data['banner_path'] = $request->file('banner')->store('events', 'local');
         }
         if ($request->hasFile('attachment')) {
             if ($event->attachment_path) {
-                Storage::disk('public')->delete($event->attachment_path);
+                Storage::disk('local')->delete($event->attachment_path);
             }
             $attachment = $request->file('attachment');
-            $data['attachment_path'] = $attachment->store('events/attachments', 'public');
+            $data['attachment_path'] = $attachment->store('events/attachments', 'local');
             $data['attachment_name'] = $attachment->getClientOriginalName();
         }
 
@@ -109,28 +117,51 @@ class EventController extends Controller
         return to_route('events.index')->with('success', 'Event berhasil diperbarui.');
     }
 
+    public function banner(Request $request, Event $event): StreamedResponse
+    {
+        abort_unless($request->user()->can('view', $event), 404);
+
+        abort_unless($event->banner_path && Storage::disk('local')->exists($event->banner_path), 404);
+
+        return Storage::disk('local')->response($event->banner_path);
+    }
+
     public function downloadAttachment(Request $request, Event $event): StreamedResponse
     {
-        abort_unless($event->is_published || $request->user()?->isAdmin(), 404);
-        abort_unless($event->attachment_path && Storage::disk('public')->exists($event->attachment_path), 404);
+        abort_unless($request->user()->can('view', $event), 404);
+        abort_unless($event->attachment_path && Storage::disk('local')->exists($event->attachment_path), 404);
 
         $event->downloads()->firstOrCreate(['user_id' => $request->user()->id]);
 
-        return Storage::disk('public')->download($event->attachment_path, $event->attachment_name ?? basename($event->attachment_path));
+        return Storage::disk('local')->download($event->attachment_path, $event->attachment_name ?? basename($event->attachment_path));
     }
 
     public function destroy(Event $event): RedirectResponse
     {
+        abort_unless(auth()->user()->can('delete', $event), 404);
+
         if ($event->banner_path) {
-            Storage::disk('public')->delete($event->banner_path);
+            Storage::disk('local')->delete($event->banner_path);
         }
         if ($event->attachment_path) {
-            Storage::disk('public')->delete($event->attachment_path);
+            Storage::disk('local')->delete($event->attachment_path);
         }
         $event->downloads()->delete();
         $event->delete();
 
         return to_route('events.index')->with('success', 'Event berhasil dihapus.');
+    }
+
+    /**
+     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
+     */
+    private function currentRayon(): Rayon
+    {
+        $rayon = app(CurrentRayon::class)->get();
+
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+
+        return $rayon;
     }
 
     private function mergeDateAndTimeIntoStartsAt(Request $request): void

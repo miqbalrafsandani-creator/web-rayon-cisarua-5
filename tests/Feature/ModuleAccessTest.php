@@ -10,6 +10,7 @@ use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\User;
+use App\Support\CurrentRayon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -20,9 +21,14 @@ class ModuleAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function defaultRayon(): Rayon
+    {
+        return Rayon::query()->where('code', 'cisarua-5')->firstOrFail();
+    }
+
     private function makeAdmin(): User
     {
-        return User::factory()->create(['role' => 'admin']);
+        return User::factory()->create(['role' => 'admin', 'rayon_id' => $this->defaultRayon()->id]);
     }
 
     private function makeStudent(): User
@@ -30,6 +36,7 @@ class ModuleAccessTest extends TestCase
         return User::factory()->create([
             'nis' => '99001',
             'role' => 'student',
+            'rayon_id' => $this->defaultRayon()->id,
         ]);
     }
 
@@ -55,6 +62,7 @@ class ModuleAccessTest extends TestCase
     {
         $admin = $this->makeAdmin();
         Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '1001',
             'full_name' => 'Rani Putri',
             'class_level' => 'XI',
@@ -62,6 +70,7 @@ class ModuleAccessTest extends TestCase
             'major' => 'PPLG',
         ]);
         Event::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'title' => 'Rapat Rayon',
             'description' => 'Pembahasan kegiatan bulanan.',
             'starts_at' => now()->addDay(),
@@ -103,6 +112,7 @@ class ModuleAccessTest extends TestCase
         $student->update(['user_id' => $studentUser->id]);
 
         $otherStudent = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '2002',
             'full_name' => 'Siswa Lain',
             'class_level' => 'X',
@@ -121,7 +131,7 @@ class ModuleAccessTest extends TestCase
 
         $this->actingAs($studentUser)
             ->get("/students/{$otherStudent->id}")
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->actingAs($studentUser)
             ->delete("/students/{$student->id}")
@@ -193,7 +203,7 @@ class ModuleAccessTest extends TestCase
 
     public function test_admin_can_upload_and_delete_schedule_and_student_can_download(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
@@ -207,7 +217,7 @@ class ModuleAccessTest extends TestCase
         ])->assertRedirect('/schedules');
 
         $schedule = Schedule::firstOrFail();
-        Storage::disk('public')->assertExists($schedule->file_path);
+        Storage::disk('local')->assertExists($schedule->file_path);
 
         $this->actingAs($studentUser)
             ->get("/schedules/{$schedule->id}/download")
@@ -220,7 +230,7 @@ class ModuleAccessTest extends TestCase
             ->delete("/schedules/{$schedule->id}")
             ->assertRedirect('/schedules');
 
-        Storage::disk('public')->assertMissing($schedule->file_path);
+        Storage::disk('local')->assertMissing($schedule->file_path);
         $this->assertDatabaseMissing('schedules', ['id' => $schedule->id]);
     }
 
@@ -240,6 +250,7 @@ class ModuleAccessTest extends TestCase
         $duty = DutySchedule::firstOrFail();
 
         $linkedStudent = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '910099',
             'full_name' => 'Siswa Tertaut',
             'class_level' => 'XI',
@@ -286,6 +297,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '910001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -294,6 +306,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '910002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'XI',
@@ -384,6 +397,7 @@ class ModuleAccessTest extends TestCase
             ['toilet', 'Selasa', 'Siswa Toilet Selasa'],
         ] as [$type, $day, $name]) {
             DutySchedule::create([
+                'rayon_id' => $this->defaultRayon()->id,
                 'type' => $type,
                 'day' => $day,
                 'rombel' => 'PPLG XI-1',
@@ -393,6 +407,7 @@ class ModuleAccessTest extends TestCase
         }
 
         DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => 'Selasa',
             'rombel' => 'Semua Rombel',
@@ -461,6 +476,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '920001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -469,6 +485,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '920002',
             'full_name' => 'Budi Santoso',
             'class_level' => 'X',
@@ -490,12 +507,12 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($studentUser)
             ->getJson('/students/search?q=Andi')
             ->assertOk()
-            ->assertJsonFragment(['full_name' => 'Andi Pratama']);
+            ->assertJsonMissing(['full_name' => 'Andi Pratama']);
     }
 
     public function test_admin_can_crud_events_with_banner_and_student_is_read_only(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
@@ -511,7 +528,7 @@ class ModuleAccessTest extends TestCase
         ])->assertRedirect('/events');
 
         $event = Event::firstOrFail();
-        Storage::disk('public')->assertExists($event->banner_path);
+        Storage::disk('local')->assertExists($event->banner_path);
 
         $this->actingAs($studentUser)
             ->get('/events')
@@ -527,18 +544,19 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($studentUser)->delete("/events/{$event->id}")->assertForbidden();
 
         $this->actingAs($admin)->delete("/events/{$event->id}")->assertRedirect('/events');
-        Storage::disk('public')->assertMissing($event->banner_path);
+        Storage::disk('local')->assertMissing($event->banner_path);
         $this->assertDatabaseMissing('events', ['id' => $event->id]);
     }
 
     public function test_piket_rayon_and_toilet_routes_and_event_attachment_work(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'user_id' => $studentUser->id,
             'nis' => '930001',
             'full_name' => 'Andi Pratama',
@@ -548,6 +566,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $budi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '930002',
             'full_name' => 'Budi Santoso',
             'class_level' => 'X',
@@ -563,7 +582,7 @@ class ModuleAccessTest extends TestCase
         ])->assertRedirect('/piket-toilet');
 
         $toiletDuty = DutySchedule::where('type', 'toilet')->whereNotNull('file_path')->firstOrFail();
-        Storage::disk('public')->assertExists($toiletDuty->file_path);
+        Storage::disk('local')->assertExists($toiletDuty->file_path);
 
         $this->actingAs($admin)->post('/piket-toilet/siswa', [
             'student_id' => $andi->id,
@@ -598,7 +617,7 @@ class ModuleAccessTest extends TestCase
         ])->assertRedirect('/piket-rayon');
 
         $rayonDuty = DutySchedule::where('type', 'rayon')->whereNotNull('file_path')->firstOrFail();
-        Storage::disk('public')->assertExists($rayonDuty->file_path);
+        Storage::disk('local')->assertExists($rayonDuty->file_path);
 
         $this->actingAs($admin)->get("/duties/{$rayonDuty->id}/edit")
             ->assertOk()
@@ -617,7 +636,7 @@ class ModuleAccessTest extends TestCase
             'members' => 'Budi Santoso',
         ]);
 
-        $budiUser = User::factory()->create(['nis' => '99002', 'role' => 'student']);
+        $budiUser = User::factory()->create(['nis' => '99002', 'role' => 'student', 'rayon_id' => $this->defaultRayon()->id]);
         $budi->update(['user_id' => $budiUser->id]);
 
         $this->actingAs($budiUser)
@@ -683,14 +702,15 @@ class ModuleAccessTest extends TestCase
 
     public function test_downloading_schedule_is_recorded_once_per_user_and_shown_in_list(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
 
-        Storage::disk('public')->put('schedules/jadwal.pdf', 'isi jadwal');
+        Storage::disk('local')->put('schedules/jadwal.pdf', 'isi jadwal');
 
         $schedule = Schedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'rombel' => 'PPLG XI-1',
             'title' => 'Jadwal Semester Genap',
             'file_path' => 'schedules/jadwal.pdf',
@@ -725,13 +745,14 @@ class ModuleAccessTest extends TestCase
 
     public function test_downloading_duty_file_is_recorded_once_per_user_and_shown_in_list(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $studentUser = $this->makeStudent();
 
-        Storage::disk('public')->put('duties/piket.xlsx', 'isi piket');
+        Storage::disk('local')->put('duties/piket.xlsx', 'isi piket');
 
         $duty = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => 'Senin',
             'rombel' => 'PPLG XI-1',
@@ -768,6 +789,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '940001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -776,6 +798,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '940002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'X',
@@ -847,6 +870,7 @@ class ModuleAccessTest extends TestCase
         $admin = $this->makeAdmin();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '950001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -924,6 +948,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '960001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -932,6 +957,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '960002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'XI',
@@ -940,6 +966,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $budi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '960003',
             'full_name' => 'Budi Santoso',
             'class_level' => 'X',
@@ -1007,6 +1034,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'user_id' => $studentUser->id,
             'nis' => '970001',
             'full_name' => 'Andi Pratama',
@@ -1019,6 +1047,7 @@ class ModuleAccessTest extends TestCase
         $yesterday = Carbon::now()->subDay();
 
         $schedule = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1096,6 +1125,7 @@ class ModuleAccessTest extends TestCase
         $admin = $this->makeAdmin();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '980001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1106,6 +1136,7 @@ class ModuleAccessTest extends TestCase
         $monday = Carbon::now()->startOfWeek(Carbon::MONDAY);
 
         $schedule = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'Semua Rombel',
@@ -1168,6 +1199,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '990001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1179,6 +1211,7 @@ class ModuleAccessTest extends TestCase
         $tuesday = $monday->copy()->addDay();
 
         DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1228,6 +1261,7 @@ class ModuleAccessTest extends TestCase
         $admin = $this->makeAdmin();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '995001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1238,6 +1272,7 @@ class ModuleAccessTest extends TestCase
         $monday = Carbon::now()->startOfWeek(Carbon::MONDAY);
 
         $schedule = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1283,6 +1318,7 @@ class ModuleAccessTest extends TestCase
         $admin = $this->makeAdmin();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '996001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1294,6 +1330,7 @@ class ModuleAccessTest extends TestCase
         $nextMonday = $monday->copy()->addWeek();
 
         $schedule = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1333,6 +1370,7 @@ class ModuleAccessTest extends TestCase
         $admin = $this->makeAdmin();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '997001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1341,6 +1379,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '997002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'X',
@@ -1352,6 +1391,7 @@ class ModuleAccessTest extends TestCase
 
         foreach ([$andi, $rina] as $student) {
             DutySchedule::create([
+                'rayon_id' => $this->defaultRayon()->id,
                 'type' => 'rayon',
                 'day' => $monday->copy()->locale('id')->dayName,
                 'rombel' => $student->rombel,
@@ -1403,6 +1443,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'user_id' => $studentUser->id,
             'nis' => '998001',
             'full_name' => 'Andi Pratama',
@@ -1415,6 +1456,7 @@ class ModuleAccessTest extends TestCase
         $tuesday = $monday->copy()->addDay();
 
         $rayonSchedule = DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1424,6 +1466,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'toilet',
             'day' => $tuesday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1442,6 +1485,7 @@ class ModuleAccessTest extends TestCase
         ]);
 
         DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => 'Rabu',
             'rombel' => 'PPLG XI-1',
@@ -1471,9 +1515,10 @@ class ModuleAccessTest extends TestCase
     {
         $admin = $this->makeAdmin();
 
-        $andiUser = User::factory()->create(['nis' => '991001', 'role' => 'student']);
+        $andiUser = User::factory()->create(['nis' => '991001', 'role' => 'student', 'rayon_id' => $this->defaultRayon()->id]);
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'user_id' => $andiUser->id,
             'nis' => '991001',
             'full_name' => 'Andi Pratama',
@@ -1506,9 +1551,10 @@ class ModuleAccessTest extends TestCase
     {
         $admin = $this->makeAdmin();
 
-        $andiUser = User::factory()->create(['nis' => '995001', 'role' => 'student']);
+        $andiUser = User::factory()->create(['nis' => '995001', 'role' => 'student', 'rayon_id' => $this->defaultRayon()->id]);
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'user_id' => $andiUser->id,
             'nis' => '995001',
             'full_name' => 'Andi Pratama',
@@ -1517,6 +1563,7 @@ class ModuleAccessTest extends TestCase
             'major' => 'PPLG',
         ]);
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '995002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'XI',
@@ -1639,11 +1686,141 @@ class ModuleAccessTest extends TestCase
         $this->assertTrue($duty->rayon->is($rayon));
     }
 
+    public function test_resolve_rayon_assigns_admin_rayon_and_blocks_unlinked_student(): void
+    {
+        $rayon = $this->defaultRayon();
+        $admin = $this->makeAdmin();
+
+        $this->assertTrue($admin->isRayonAdmin());
+        $this->assertFalse($admin->isSuperAdmin());
+        $this->assertTrue($admin->canManageRayon());
+        $this->assertTrue($admin->isAdmin());
+
+        $this->actingAs($admin)->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayon->id, app(CurrentRayon::class)->id());
+
+        $unlinkedStudent = User::factory()->create(['role' => 'student', 'rayon_id' => null]);
+
+        $this->actingAs($unlinkedStudent)->get('/dashboard')->assertForbidden();
+
+        $inactiveRayon = Rayon::create([
+            'name' => 'Rayon Nonaktif',
+            'code' => 'nonaktif',
+            'is_active' => false,
+        ]);
+        $inactiveAdmin = User::factory()->create(['role' => 'admin', 'rayon_id' => $inactiveRayon->id]);
+
+        $this->actingAs($inactiveAdmin)->get('/dashboard')->assertForbidden();
+
+        $this->actingAs($this->makeStudent())->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayon->id, app(CurrentRayon::class)->id());
+    }
+
+    public function test_super_admin_selects_active_rayon_via_session(): void
+    {
+        $defaultRayon = $this->defaultRayon();
+        $rayonB = Rayon::create([
+            'name' => 'Rayon B',
+            'code' => 'rayon-b',
+            'is_active' => true,
+        ]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
+
+        $this->assertTrue($superAdmin->isSuperAdmin());
+        $this->assertTrue($superAdmin->canManageRayon());
+        $this->assertTrue($superAdmin->isAdmin());
+
+        $this->actingAs($superAdmin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSessionHas('active_rayon_id', $defaultRayon->id);
+
+        $this->assertSame($defaultRayon->id, app(CurrentRayon::class)->id());
+
+        $this->actingAs($superAdmin)
+            ->post(route('rayon.switch'), ['rayon_id' => $rayonB->id])
+            ->assertRedirect()
+            ->assertSessionHas('active_rayon_id', $rayonB->id);
+
+        $this->actingAs($superAdmin)->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
+
+        $this->actingAs($superAdmin)
+            ->post(route('rayon.switch'), ['rayon_id' => 999999])
+            ->assertSessionHasErrors('rayon_id');
+
+        $this->actingAs($this->makeAdmin())
+            ->post(route('rayon.switch'), ['rayon_id' => $rayonB->id])
+            ->assertForbidden();
+
+        $inactiveRayon = Rayon::create([
+            'name' => 'Rayon Nonaktif',
+            'code' => 'super-nonaktif',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->withSession(['active_rayon_id' => $inactiveRayon->id])
+            ->get('/dashboard')
+            ->assertForbidden();
+    }
+
+    public function test_current_rayon_scoped_binding_does_not_leak_between_requests(): void
+    {
+        $rayonA = $this->defaultRayon();
+        $rayonB = Rayon::create([
+            'name' => 'Rayon B',
+            'code' => 'scoped-rayon-b',
+            'is_active' => true,
+        ]);
+        $adminA = $this->makeAdmin();
+        $adminB = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonB->id]);
+
+        $this->actingAs($adminA)->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayonA->id, app(CurrentRayon::class)->id());
+
+        $scopedInstance = app(CurrentRayon::class);
+
+        // Simulasi batas antar-request pada runtime proses panjang (Octane):
+        // instance scoped dibersihkan container, konteks lama tidak terbawa.
+        app()->forgetScopedInstances();
+
+        $this->assertNotSame($scopedInstance, app(CurrentRayon::class));
+        $this->assertNull(app(CurrentRayon::class)->id());
+
+        $this->actingAs($adminB)->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
+
+        // Urutan Super Admin berganti rayon tidak tertukar pada request berikutnya.
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
+
+        $this->actingAs($superAdmin)
+            ->withSession(['active_rayon_id' => $rayonB->id])
+            ->get('/dashboard')
+            ->assertOk();
+
+        $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
+
+        app()->forgetScopedInstances();
+
+        $this->assertNull(app(CurrentRayon::class)->id());
+
+        $this->actingAs($superAdmin)->get('/dashboard')->assertOk();
+
+        $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
+    }
+
     public function test_student_profile_shows_attendance_recap(): void
     {
         $admin = $this->makeAdmin();
 
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '992001',
             'full_name' => 'Rina Lestari',
             'class_level' => 'X',
@@ -1677,12 +1854,13 @@ class ModuleAccessTest extends TestCase
 
     public function test_admin_can_export_attendance_and_history_csv(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '993001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1709,6 +1887,7 @@ class ModuleAccessTest extends TestCase
             ->assertForbidden();
 
         DutySchedule::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'type' => 'rayon',
             'day' => $monday->copy()->locale('id')->dayName,
             'rombel' => 'PPLG XI-1',
@@ -1730,6 +1909,7 @@ class ModuleAccessTest extends TestCase
         $studentUser = $this->makeStudent();
 
         $andi = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '994001',
             'full_name' => 'Andi Pratama',
             'class_level' => 'XI',
@@ -1737,6 +1917,7 @@ class ModuleAccessTest extends TestCase
             'major' => 'PPLG',
         ]);
         $rina = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '994002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'XI',
@@ -1749,6 +1930,7 @@ class ModuleAccessTest extends TestCase
 
         foreach ([$andi, $rina] as $student) {
             DutySchedule::create([
+                'rayon_id' => $this->defaultRayon()->id,
                 'type' => 'rayon',
                 'day' => $dayName,
                 'rombel' => 'PPLG XI-9',
@@ -1812,6 +1994,7 @@ class ModuleAccessTest extends TestCase
         $this->assertNotSame($oldHash, $student->user->fresh()->password);
 
         $other = Student::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'nis' => '995002',
             'full_name' => 'Rina Lestari',
             'class_level' => 'X',
@@ -1826,14 +2009,15 @@ class ModuleAccessTest extends TestCase
 
     public function test_event_attachment_download_is_recorded(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
 
-        Storage::disk('public')->put('events/attachments/rundown.pdf', 'isi rundown');
+        Storage::disk('local')->put('events/attachments/rundown.pdf', 'isi rundown');
 
         $event = Event::create([
+            'rayon_id' => $this->defaultRayon()->id,
             'title' => 'Gathering Rayon',
             'description' => 'Acara kebersamaan.',
             'starts_at' => now()->addDay(),

@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DutyExecutionController;
 use App\Http\Controllers\DutyScheduleController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\RayonSwitchController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StudentAttendanceController;
 use App\Http\Controllers\StudentController;
@@ -17,7 +18,11 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', 'mustChangePassword'])->group(function () {
+Route::middleware(['auth', 'mustChangePassword', 'superAdmin'])->group(function () {
+    Route::post('/rayon/switch', RayonSwitchController::class)->name('rayon.switch');
+});
+
+Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/kehadiran-siswa', [StudentAttendanceController::class, 'index'])->name('attendances.index');
@@ -36,9 +41,10 @@ Route::middleware(['auth', 'mustChangePassword'])->group(function () {
     Route::get('/duties/{duty}/download', [DutyScheduleController::class, 'download'])->name('duties.download');
     Route::resource('events', EventController::class)->only(['index']);
     Route::get('/events/{event}/attachment', [EventController::class, 'downloadAttachment'])->name('events.attachment');
+    Route::get('/events/{event}/banner', [EventController::class, 'banner'])->name('events.banner');
 });
 
-Route::middleware(['auth', 'admin', 'mustChangePassword'])->group(function () {
+Route::middleware(['auth', 'admin', 'mustChangePassword', 'resolveRayon'])->group(function () {
     Route::post('/students/{student}/reset-password', [StudentController::class, 'resetPassword'])->name('students.resetPassword');
     Route::post('/students/{student}/account', [StudentController::class, 'storeAccount'])->name('students.accounts.store');
     Route::post('/students/{student}/account/toggle-status', [StudentController::class, 'toggleAccountStatus'])->name('students.accounts.toggle');
@@ -67,7 +73,7 @@ Route::middleware(['auth', 'admin', 'mustChangePassword'])->group(function () {
 });
 
 // Route show tetap berada di grup auth terbawah agar route students.search di atas tidak tertangkap parameter {student}.
-Route::middleware(['auth', 'mustChangePassword'])->group(function () {
+Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
     Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
     Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
 });
