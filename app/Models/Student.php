@@ -8,9 +8,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['user_id', 'nis', 'full_name', 'class_level', 'rombel', 'major', 'phone'])]
+#[Fillable(['rayon_id', 'user_id', 'nis', 'full_name', 'class_level', 'rombel', 'major', 'phone'])]
 class Student extends Model
 {
+    public function rayon(): BelongsTo
+    {
+        return $this->belongsTo(Rayon::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

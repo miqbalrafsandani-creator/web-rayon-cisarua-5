@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'nis', 'password', 'username', 'siswa_id', 'account_status', 'must_change_password'])]
+#[Fillable(['rayon_id', 'name', 'email', 'nis', 'password', 'username', 'siswa_id', 'account_status', 'must_change_password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,6 +31,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function rayon(): BelongsTo
+    {
+        return $this->belongsTo(Rayon::class);
     }
 
     public function student(): HasOne

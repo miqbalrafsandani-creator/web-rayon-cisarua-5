@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\DutyExecution;
 use App\Models\DutySchedule;
 use App\Models\Event;
+use App\Models\Rayon;
 use App\Models\Schedule;
 use App\Models\Student;
 use App\Models\StudentAttendance;
@@ -1591,6 +1592,51 @@ class ModuleAccessTest extends TestCase
                 'Alfa' => 0,
                 'Libur' => 1,
             ]);
+    }
+
+    public function test_multi_rayon_foundation_default_rayon_and_relations(): void
+    {
+        $rayon = Rayon::query()->where('code', 'cisarua-5')->firstOrFail();
+
+        $this->assertSame('Rayon Cisarua 5', $rayon->name);
+        $this->assertTrue($rayon->is_active);
+
+        $admin = $this->makeAdmin();
+        $student = Student::create([
+            'rayon_id' => $rayon->id,
+            'nis' => '996001',
+            'full_name' => 'Siswa Fondasi',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+        $schedule = Schedule::create([
+            'rayon_id' => $rayon->id,
+            'rombel' => 'PPLG XI-1',
+            'title' => 'Jadwal Fondasi',
+            'uploaded_by' => $admin->id,
+        ]);
+        $event = Event::create([
+            'rayon_id' => $rayon->id,
+            'title' => 'Event Fondasi',
+            'description' => 'Pengujian fondasi multi-rayon.',
+            'starts_at' => now()->addDay(),
+            'created_by' => $admin->id,
+        ]);
+        $duty = DutySchedule::create([
+            'rayon_id' => $rayon->id,
+            'student_id' => $student->id,
+            'type' => 'rayon',
+            'day' => 'Senin',
+            'rombel' => 'PPLG XI-1',
+            'members' => 'Siswa Fondasi',
+        ]);
+
+        $this->assertTrue($student->rayon->is($rayon));
+        $this->assertTrue($rayon->students->contains($student));
+        $this->assertTrue($schedule->rayon->is($rayon));
+        $this->assertTrue($event->rayon->is($rayon));
+        $this->assertTrue($duty->rayon->is($rayon));
     }
 
     public function test_student_profile_shows_attendance_recap(): void

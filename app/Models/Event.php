@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
-#[Fillable(['title', 'location', 'description', 'starts_at', 'ends_at', 'banner_path', 'attachment_path', 'attachment_name', 'created_by', 'is_published'])]
+#[Fillable(['rayon_id', 'title', 'location', 'description', 'starts_at', 'ends_at', 'banner_path', 'attachment_path', 'attachment_name', 'created_by', 'is_published'])]
 class Event extends Model
 {
     protected function casts(): array
@@ -17,6 +17,11 @@ class Event extends Model
             'ends_at' => 'datetime',
             'is_published' => 'boolean',
         ];
+    }
+
+    public function rayon(): BelongsTo
+    {
+        return $this->belongsTo(Rayon::class);
     }
 
     public function creator(): BelongsTo
