@@ -113,13 +113,19 @@ Aturan wajib:
 ## 7. Konfigurasi storage dan permission
 
 - File aplikasi (jadwal, banner event, lampiran, file piket) disimpan di
-  disk privat `local` (`storage/app/local`) dan hanya disajikan melalui
+  disk privat `local` (`storage/app/private`) dan hanya disajikan melalui
   route terotorisasi berpolicy. Tidak ada URL publik langsung untuk file
   privat, jadi `php artisan storage:link` **tidak diperlukan** untuk file
   aplikasi. Folder `public/storage` peninggalan lama hanya berisi direktori
   kosong; jangan menulis file sensitif ke sana.
+- File privat **tidak boleh dipindahkan atau disalin** ke public storage
+  (`storage/app/public` atau `public/storage`) dengan alasan apa pun — di
+  sana file dapat diakses langsung lewat URL publik tanpa pemeriksaan
+  policy. Bila ada file aplikasi yang terlanjur berada di public storage,
+  perlakukan sebagai insiden keamanan: cabut akses publiknya, kembalikan
+  file ke disk privat lewat alur aplikasi, dan periksa log akses.
 - Pada Linux, pastikan user proses PHP/web server dapat menulis:
-  `storage/` (termasuk `storage/app/local`, `storage/framework/*`) dan
+  `storage/` (termasuk `storage/app/private`, `storage/framework/*`) dan
   `bootstrap/cache/`. Contoh generik:
 
 ```bash
@@ -182,15 +188,43 @@ try_files $uri $uri/ /index.php?$query_string;
 
 ## 11. Backup dan pemulihan database
 
-- Backup berkala: dump database (mis. `mysqldump`) **dan** folder
-  `storage/app/local` serta salinan aman file `.env`. Ketiganya diperlukan
-  untuk pemulihan utuh; file privat tidak ada di dalam dump database.
-- Simpan backup di lokasi terpisah dari server aplikasi dengan retensi
-  yang diputuskan pemilik proyek.
-- Sebelum pemulihan pada server aktif: hentikan aplikasi, uji hasil dump
-  pada database sementara terpisah, baru impor ke database target, lalu
-  jalankan `php artisan migrate --force` untuk migration yang tertunda dan
-  bersihkan cache konfigurasi.
+Satu set backup **wajib berisi ketiganya** — satu sama lain tidak saling
+menggantikan:
+
+1. Dump database MySQL (mis. `mysqldump`).
+2. Seluruh isi `storage/app/private/` (mis. subfolder `schedules/`,
+   `events/`, `duties/`). File privat **tidak** ada di dalam dump database;
+   tanpa folder ini jadwal, banner, lampiran, dan file piket hilang saat
+   pemulihan.
+3. Salinan aman file `.env` (di tempat terpisah dan terproteksi; jangan
+   pernah di-commit ke Git atau disimpan di chat/tiket).
+
+Aturan backup:
+
+- Simpan backup di lokasi **di luar server aplikasi** dengan retensi dan
+  jadwal yang diputuskan pemilik proyek.
+- Beri label/timestamp pada setiap set backup agar tidak tertukar antara
+  database dan folder file dari waktu yang berbeda.
+
+Pemulihan yang aman:
+
+1. **Uji dulu di tempat terpisah.** Impor dump ke database sementara dan
+   salin `storage/app/private/` ke folder sementara. Bandingkan hitungan
+   tabel kunci (`users`, `students`, `rayons`, jadwal/piket) dan keberadaan
+   file dengan catatan backup sebelum menyentuh server aktif.
+2. **Hentikan aplikasi** di server target (mode maintenance), lalu buat
+   backup kondisi-berjalan saat itu juga sebagai jalan kembali.
+3. Impor dump ke database target dan salin isi folder privat ke lokasi
+   sementara di server, verifikasi, baru tukar ke `storage/app/private/`.
+   Jangan menghapus folder privat lama sampai verifikasi selesai.
+4. **Jangan menimpa `.env` aktif secara membabi buta.** Bandingkan isi
+   backup dengan `.env` server terlebih dahulu; pertahankan kredensial
+   dan nilai environment yang benar untuk server target.
+5. Jalankan `php artisan migrate --force` hanya untuk migration yang
+   tertunda, lalu `config:clear`/`route:clear`/`view:clear` dan bangun
+   ulang cache seperlunya (`config:cache`, `route:cache`, `view:cache`).
+6. Verifikasi login dan satu unduhan file terotorisasi sebelum aplikasi
+   dibuka kembali untuk pengguna.
 
 ## 12. Prosedur rollback
 
@@ -202,6 +236,108 @@ try_files $uri $uri/ /index.php?$query_string;
    backup Bab 11 — jangan menebak.
 3. Bersihkan cache: `php artisan config:clear`, `route:clear`, `view:clear`.
 4. Verifikasi login dan satu alur unggah/unduh sebelum dinyatakan pulih.
+
+## 13. Checklist Go-Live (operasional)
+
+Centang setiap item **pada lingkungan target deployment** — jangan
+mencentangnya berdasarkan kondisi lingkungan pengembangan lokal. Item yang
+ditandai *keputusan pemilik project* harus diisi pemilik proyek terlebih
+dahulu; kosong berarti belum boleh dianggap selesai.
+
+### A. Persiapan server
+
+- [ ] PHP `^8.3` terpasang dengan ekstensi: `mbstring`, `openssl`,
+  `tokenizer`, `xml`, `ctype`, `json`, `bcmath`, `fileinfo`, `pdo_mysql`.
+- [ ] Composer 2 tersedia untuk `composer install`.
+- [ ] MySQL 8.x/MariaDB siap; database `utf8mb4` dan user khusus aplikasi
+  (hak hanya pada database tersebut) sudah dibuat.
+- [ ] Node.js 20.19+ atau 22.12+ (Vite 8) dan npm tersedia untuk build.
+- [ ] Web server terpasang; **document root mengarah ke folder `public/`**
+  (Bab 9).
+- [ ] Folder `storage/` (termasuk `storage/app/private/` dan
+  `storage/framework/`) serta `bootstrap/cache/` dapat ditulis user
+  proses web (Bab 7).
+
+### B. Konfigurasi produksi
+
+- [ ] Domain final ditetapkan —
+  *keputusan pemilik project: __________*
+- [ ] HTTPS aktif dengan sertifikat valid dan HTTP dialihkan ke HTTPS.
+- [ ] `APP_ENV=production` dan `APP_DEBUG=false` ter-set di server.
+- [ ] `APP_URL` memakai `https://` sesuai domain final.
+- [ ] `APP_KEY` dibuat sekali untuk instalasi baru
+  (`php artisan key:generate`) dan disimpan aman; tidak diganti pada
+  instalasi yang sudah berjalan.
+- [ ] Kredensial database production terisi **hanya di server** (tidak
+  ditulis ke dokumen/repositori).
+- [ ] `SESSION_SECURE_COOKIE=true` (dan tetap `SESSION_HTTP_ONLY=true`,
+  `SESSION_SAME_SITE=lax`).
+- [ ] `LOG_LEVEL=warning` ter-set.
+- [ ] Bila aplikasi berada di balik reverse proxy: trusted proxies
+  dikonfigurasi — *keputusan pemilik project: __________*
+- [ ] Setelah konfigurasi final: `php artisan config:cache`,
+  `route:cache`, dan `view:cache` dijalankan.
+
+### C. Instalasi dan database
+
+- [ ] `composer install --no-dev --optimize-autoloader --no-interaction`.
+- [ ] `npm ci` lalu `npm run build` berhasil di server/pipeline.
+- [ ] **Backup sebelum migration**: dump database +
+  `storage/app/private/` + salinan aman `.env` (Bab 11).
+- [ ] `php artisan migrate --force` dijalankan terkontrol;
+  `php artisan migrate:status` bersih. (`migrate:fresh` dilarang di
+  production.)
+- [ ] Verifikasi data dan relasi rayon: hitungan `users`/`students`/
+  `rayons` masuk akal; tidak ada `rayon_id` NULL tak terduga selain akun
+  yatim yang memang sedang ditinjau manual.
+
+### D. Go-live akun
+
+- [ ] `php artisan app:create-super-admin` dijalankan **satu kali** pada
+  database production (Bab 8). Command akan menolak bila Super Admin
+  sudah ada — jangan mengakali penolakan itu.
+- [ ] Login sebagai Super Admin dan ganti password pada login pertama
+  (paksa ganti password).
+- [ ] Tinjau akun yatim (`rayon_id` NULL) di halaman pengguna Super Admin
+  **sebelum** menetapkan rayon; pastikan identitasnya manual, bukan
+  tebakan. Penetapan hanya mengubah `users.rayon_id` dan **tidak**
+  membuat/menghubungkan record `Student` secara otomatis.
+- [ ] Uji login keempat role: Super Admin, Admin Pusat, Admin Rayon, Siswa.
+- [ ] Uji isolasi antar-rayon: Admin Rayon rayon A tidak dapat melihat/
+  mengubah data rayon B; operator global berpindah konteks dengan benar.
+- [ ] Uji upload dan download file privat melalui UI; pastikan akses
+  langsung tanpa login/izin ditolak dan tidak ada file aplikasi di
+  public storage.
+
+### E. Operasional
+
+- [ ] Jadwal backup ditetapkan —
+  *keputusan pemilik project: __________* (isi backup: dump MySQL +
+  `storage/app/private/` + `.env` aman, Bab 11)
+- [ ] Retensi backup ditetapkan —
+  *keputusan pemilik project: __________*
+- [ ] Lokasi backup **di luar server aplikasi** ditetapkan —
+  *keputusan pemilik project: __________*
+- [ ] Uji pemulihan ke database sementara berhasil dilakukan minimal
+  sekali sebelum go-live (Bab 11).
+- [ ] Monitoring endpoint `/up` terjadwal aktif.
+- [ ] Pemantauan `storage/logs` menjadi rutinitas operator.
+- [ ] Prosedur rollback (Bab 12) dipahami operator yang bertugas.
+
+### F. Keputusan pemilik project yang masih diperlukan
+
+Jangan mengarang nilai berikut — isi hanya dari keputusan pemilik project:
+
+- [ ] Domain final: __________
+- [ ] Spesifikasi server: __________
+- [ ] Provider hosting: __________
+- [ ] Kredensial database production (diisi hanya di server):
+  __________
+- [ ] Email provider (`MAIL_MAILER=log` cukup sampai diputuskan):
+  __________
+- [ ] Retensi backup: __________
+- [ ] Trusted proxies / topologi reverse proxy (bila dipakai):
+  __________
 
 ## Keputusan pemilik proyek yang masih terbuka
 
