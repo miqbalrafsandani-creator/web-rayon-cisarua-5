@@ -25,7 +25,7 @@
         @endif
         <div class="p-6 sm:p-8">
             <p class="eyebrow">
-                {{ $event->starts_at->translatedFormat('d F Y, H.i') }}
+                {{ $event->starts_at->locale('id')->translatedFormat('d F Y, H.i') }}
                 @if ($event->location)
                     &bull; {{ $event->location }}
                 @endif

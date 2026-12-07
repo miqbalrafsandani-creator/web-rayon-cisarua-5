@@ -44,7 +44,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="empty-state"><span>Tidak ada akun yatim yang menunggu penetapan.</span></td>
+                            <td colspan="4" class="empty-state"><i data-lucide="user-x" class="mx-auto mb-2 block h-6 w-6 text-brand-600"></i><span>Tidak ada akun yatim yang menunggu penetapan.</span></td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -78,7 +78,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="empty-state"><span>Belum ada data pengguna.</span></td>
+                        <td colspan="5" class="empty-state"><i data-lucide="users" class="mx-auto mb-2 block h-6 w-6 text-brand-600"></i><span>Belum ada data pengguna.</span></td>
                     </tr>
                 @endforelse
             </tbody>

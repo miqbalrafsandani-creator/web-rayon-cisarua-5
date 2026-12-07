@@ -72,7 +72,7 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($studentUser);
         $this->get('/students')->assertRedirect("/students/{$student->id}");
         $this->get('/students/create')->assertForbidden();
-        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/logout')->assertRedirect('/');
         $this->assertGuest();
     }
 
@@ -114,7 +114,7 @@ class AuthenticationTest extends TestCase
             'password_confirmation' => 'newpassword123',
         ])->assertSessionHasNoErrors();
 
-        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/logout')->assertRedirect('/');
 
         $this->post('/login', [
             'login' => '556677',
@@ -164,7 +164,7 @@ class AuthenticationTest extends TestCase
         $this->assertFalse((bool) $studentUser->fresh()->must_change_password);
 
         $studentUser->update(['account_status' => 'Dinonaktifkan']);
-        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/logout')->assertRedirect('/');
 
         $this->from('/login')->post('/login', [
             'login' => '778899',
@@ -172,5 +172,63 @@ class AuthenticationTest extends TestCase
         ])->assertRedirect('/login')->assertSessionHasErrors('login');
 
         $this->assertGuest();
+    }
+
+    public function test_guest_can_view_landing_page(): void
+    {
+        $this->get('/tentang')
+            ->assertOk()
+            ->assertSee('RAYONKU')
+            ->assertSee('Satu Platform, Semua Informasi Rayon')
+            ->assertSee('Login');
+    }
+
+    public function test_authenticated_user_sees_dashboard_link_on_landing_page(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'rayon_id' => $this->defaultRayonId(),
+        ]);
+
+        $this->actingAs($admin)->get('/tentang')
+            ->assertOk()
+            ->assertSee('Buka Dashboard');
+    }
+
+    public function test_central_admin_sees_account_menu_but_not_rayon_menu(): void
+    {
+        $centralAdmin = User::factory()->create([
+            'role' => 'central_admin',
+            'rayon_id' => null,
+        ]);
+
+        $this->actingAs($centralAdmin)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Kelola Akun')
+            ->assertDontSee('Kelola Rayon');
+    }
+
+    public function test_root_shows_landing_page_for_guests_and_dashboard_button_when_authenticated(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('RAYONKU')
+            ->assertSee('Login ke RAYONKU')
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertDontSee('Buka Dashboard');
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'rayon_id' => $this->defaultRayonId(),
+        ]);
+
+        $this->actingAs($admin)->get('/')
+            ->assertOk()
+            ->assertSee('Buka Dashboard')
+            ->assertSee('href="'.route('dashboard').'"', false);
+
+        $this->post('/logout')->assertRedirect('/');
+
+        $this->get('/dashboard')->assertRedirect('/login');
     }
 }

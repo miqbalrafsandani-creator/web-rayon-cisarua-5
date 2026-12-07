@@ -4,9 +4,12 @@
 @source '../../storage/framework/views/*.php';
 
 /*
- * Design system — Web Rayon Cisarua 5
+ * Design system — RAYONKU (Satu Platform, Semua Informasi Rayon)
  * Palet: hijau institusional yang tenang di atas kertas hangat netral,
  * dengan aksen kuningan yang dipakai sangat hemat. Tanpa gradien.
+ * Token dan komponen di lapisan ini adalah satu-satunya sumber gaya
+ * tampilan; halaman tidak mendefinisikan warna/spacing sendiri-sendiri
+ * selain nilai turunan dari token di bawah.
  */
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -196,7 +199,11 @@
 
     /* ---------- Navigasi sidebar ---------- */
     .nav-item {
-        @apply flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium whitespace-nowrap text-ink-soft transition hover:bg-stone-100 hover:text-ink md:whitespace-normal;
+        @apply flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium whitespace-nowrap text-ink-soft transition hover:bg-stone-100 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-600/30 focus-visible:outline-none md:whitespace-normal;
+    }
+
+    .nav-item-active {
+        @apply bg-brand-50 font-semibold text-brand-800 ring-1 ring-brand-600/10 ring-inset hover:bg-brand-50 hover:text-brand-800;
     }
 
     .nav-section-label {
@@ -220,12 +227,25 @@
         }
     }
 
+    /* Di layar kecil tabel menjaga lebar bacanya dan bergeser horizontal
+       di dalam pembungkusnya, bukan terhimpit per kata. */
+    @media (max-width: 767px) {
+        .data-table {
+            min-width: 720px;
+        }
+    }
+
     .table-subtext {
         @apply mt-0.5 text-xs text-muted;
     }
 
     .data-table .empty-state {
         @apply px-6 py-12 text-center text-sm text-muted;
+    }
+
+    /* Keadaan kosong di luar tabel: ikon + penjelasan, di tengah panel. */
+    .empty-block {
+        @apply flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-muted;
     }
 
     /* ---------- Alert ---------- */

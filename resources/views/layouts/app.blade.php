@@ -3,20 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $title ?? 'Web Rayon Cisarua 5' }}</title>
+    <title>{{ $title ?? 'RAYONKU — Satu Platform, Semua Informasi Rayon' }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen">
     <div class="flex min-h-screen flex-col md:flex-row">
         <aside class="flex w-full shrink-0 flex-col border-b border-line bg-white md:sticky md:top-0 md:h-screen md:w-[252px] md:border-r md:border-b-0">
-            <div class="flex items-center justify-between px-5 pt-5 pb-4 md:px-6 md:pt-6 md:pb-5">
+            <div class="px-5 pt-5 pb-4 md:px-6 md:pt-6 md:pb-5">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-800 text-[17px] font-semibold tracking-tight text-white shadow-sm">R</span>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-800 text-[17px] font-bold tracking-tight text-white shadow-sm">R</span>
                     <span class="leading-tight">
-                        <span class="block text-[15px] font-semibold tracking-tight text-ink">Rayon Cisarua 5</span>
-                        <span class="block text-xs text-muted">Sistem Informasi Rayon</span>
+                        <span class="block text-[16px] font-bold tracking-tight text-ink">RAYONKU</span>
+                        <span class="block text-xs text-muted">Semua Informasi Rayon</span>
                     </span>
                 </a>
+                @php $activeRayon = app(\App\Support\CurrentRayon::class)->get(); @endphp
+                @if ($activeRayon)
+                    <p class="badge badge-brand mt-3 max-w-full" title="{{ $activeRayon->name }}">
+                        <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
+                        <span class="truncate">{{ $activeRayon->name }}</span>
+                    </p>
+                @endif
             </div>
 
             <nav class="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible md:px-3 md:pb-2">
@@ -27,18 +34,21 @@
                         : request('type');
 
                     $navItems = [
-                        ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'iconClass' => 'text-sky-600', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard') || request()->is('/')],
-                        ['label' => 'Data Siswa', 'icon' => 'users', 'iconClass' => 'text-violet-600', 'route' => 'students.index', 'active' => request()->routeIs('students.*')],
-                        ['label' => 'Kehadiran Siswa', 'icon' => 'calendar-check', 'iconClass' => 'text-teal-600', 'route' => 'attendances.index', 'active' => request()->routeIs('attendances.*')],
-                        ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar-days', 'iconClass' => 'text-amber-600', 'route' => 'schedules.index', 'active' => request()->routeIs('schedules.*')],
-                        ['label' => 'Piket Rayon', 'icon' => 'building-2', 'iconClass' => 'text-emerald-600', 'route' => 'duties.rayon', 'active' => request()->routeIs('duties.rayon') || (request()->routeIs('duties.*') && $dutyType !== 'toilet' && ! request()->routeIs('duties.toilet'))],
-                        ['label' => 'Piket Toilet', 'icon' => 'droplets', 'iconClass' => 'text-cyan-600', 'route' => 'duties.toilet', 'active' => request()->routeIs('duties.toilet') || (request()->routeIs('duties.*') && $dutyType === 'toilet')],
-                        ['label' => 'Informasi', 'icon' => 'megaphone', 'iconClass' => 'text-rose-600', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
+                        ['label' => 'Dashboard', 'icon' => 'layout-dashboard', 'route' => 'dashboard', 'active' => request()->routeIs('dashboard') || request()->is('/')],
+                        ['label' => 'Data Siswa', 'icon' => 'users', 'route' => 'students.index', 'active' => request()->routeIs('students.*')],
+                        ['label' => 'Kehadiran Siswa', 'icon' => 'calendar-check', 'route' => 'attendances.index', 'active' => request()->routeIs('attendances.*')],
+                        ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar-days', 'route' => 'schedules.index', 'active' => request()->routeIs('schedules.*')],
+                        ['label' => 'Piket Rayon', 'icon' => 'building-2', 'route' => 'duties.rayon', 'active' => request()->routeIs('duties.rayon') || (request()->routeIs('duties.*') && $dutyType !== 'toilet' && ! request()->routeIs('duties.toilet'))],
+                        ['label' => 'Piket Toilet', 'icon' => 'droplets', 'route' => 'duties.toilet', 'active' => request()->routeIs('duties.toilet') || (request()->routeIs('duties.*') && $dutyType === 'toilet')],
+                        ['label' => 'Informasi', 'icon' => 'megaphone', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
                     ];
 
                     if (auth()->user()?->isSuperAdmin()) {
-                        $navItems[] = ['label' => 'Kelola Rayon', 'icon' => 'map', 'iconClass' => 'text-brand-700', 'route' => 'rayons.index', 'active' => request()->routeIs('rayons.*')];
-                        $navItems[] = ['label' => 'Kelola Akun', 'icon' => 'users', 'iconClass' => 'text-brand-700', 'route' => 'users.index', 'active' => request()->routeIs('users.*')];
+                        $navItems[] = ['label' => 'Kelola Rayon', 'icon' => 'map', 'route' => 'rayons.index', 'active' => request()->routeIs('rayons.*')];
+                    }
+
+                    if (auth()->user()?->isGlobalOperator()) {
+                        $navItems[] = ['label' => 'Kelola Akun', 'icon' => 'users', 'route' => 'users.index', 'active' => request()->routeIs('users.*')];
                     }
                 @endphp
 
@@ -47,9 +57,10 @@
                 @foreach ($navItems as $item)
                     <a
                         href="{{ route($item['route']) }}"
-                        class="nav-item {{ $item['active'] ? 'bg-[#F1F5F9] font-semibold text-ink' : '' }}"
+                        class="nav-item {{ $item['active'] ? 'nav-item-active' : '' }}"
+                        @if ($item['active']) aria-current="page" @endif
                     >
-                        <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0 {{ $item['iconClass'] }}"></i>
+                        <i data-lucide="{{ $item['icon'] }}" class="h-[18px] w-[18px] shrink-0"></i>
                         <span>{{ $item['label'] }}</span>
                         @if ($item['active'])
                             <span class="ml-auto hidden h-1.5 w-1.5 rounded-full bg-brand-600 md:block"></span>
@@ -73,15 +84,16 @@
 
                 <a
                     href="{{ route('password.edit') }}"
-                    class="nav-item {{ request()->routeIs('password.*') ? 'bg-[#F1F5F9] font-semibold text-ink' : '' }}"
+                    class="nav-item {{ request()->routeIs('password.*') ? 'nav-item-active' : '' }}"
+                    @if (request()->routeIs('password.*')) aria-current="page" @endif
                 >
-                    <i data-lucide="key-round" class="h-[18px] w-[18px] shrink-0 text-amber-600"></i>
+                    <i data-lucide="key-round" class="h-[18px] w-[18px] shrink-0"></i>
                     <span>Ubah Password</span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}" class="md:w-full">
                     @csrf
                     <button type="submit" class="nav-item w-full hover:bg-red-50 hover:text-red-600">
-                        <i data-lucide="log-out" class="h-[18px] w-[18px] shrink-0 text-muted"></i>
+                        <i data-lucide="log-out" class="h-[18px] w-[18px] shrink-0"></i>
                         <span>Keluar</span>
                     </button>
                 </form>

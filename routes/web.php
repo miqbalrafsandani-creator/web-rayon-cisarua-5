@@ -13,6 +13,9 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+Route::view('/', 'welcome')->name('home');
+Route::view('/tentang', 'welcome')->name('landing');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:login')->name('login.store');
@@ -33,7 +36,6 @@ Route::middleware(['auth', 'mustChangePassword', 'globalOperator'])->group(funct
 });
 
 Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
-    Route::get('/', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/kehadiran-siswa', [StudentAttendanceController::class, 'index'])->name('attendances.index');
     Route::get('/password', [AuthController::class, 'editPassword'])->name('password.edit');

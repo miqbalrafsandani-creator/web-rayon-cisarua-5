@@ -16,7 +16,7 @@
     <div>
         <p class="eyebrow">Data Master</p>
         <h1 class="page-title mt-1">Data Siswa</h1>
-        <p class="page-subtitle">Kelola data siswa rayon Cisarua 5.</p>
+        <p class="page-subtitle">Kelola data siswa {{ app(\App\Support\CurrentRayon::class)->get()?->name ?? 'rayon aktif' }}.</p>
     </div>
     @if (auth()->user()->isAdmin())
         <a href="{{ route('students.create') }}" class="btn btn-primary">

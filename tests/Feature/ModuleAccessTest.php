@@ -355,8 +355,8 @@ class ModuleAccessTest extends TestCase
         preg_match('~<a\s+href="[^"]*/piket-toilet"[^>]*class="([^"]*)"~s', $html, $toiletNav);
         preg_match('~<a\s+href="[^"]*/piket-rayon"[^>]*class="([^"]*)"~s', $html, $rayonNav);
 
-        $this->assertStringContainsString('bg-[#F1F5F9]', $toiletNav[1] ?? '');
-        $this->assertStringNotContainsString('bg-[#F1F5F9]', $rayonNav[1] ?? '');
+        $this->assertStringContainsString('nav-item-active', $toiletNav[1] ?? '');
+        $this->assertStringNotContainsString('nav-item-active', $rayonNav[1] ?? '');
 
         $this->actingAs($admin)->put("/duties/{$duty->id}", [
             'student_id' => $rina->id,

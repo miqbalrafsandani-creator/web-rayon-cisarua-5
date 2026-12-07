@@ -16,6 +16,8 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertRedirect('/login');
+        $response->assertOk()
+            ->assertSee('RAYONKU')
+            ->assertSee('Satu Platform, Semua Informasi Rayon');
     }
 }

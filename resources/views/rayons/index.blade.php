@@ -99,7 +99,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="empty-state"><span>Belum ada data rayon.</span></td>
+                        <td colspan="7" class="empty-state"><i data-lucide="map" class="mx-auto mb-2 block h-6 w-6 text-brand-600"></i><span>Belum ada data rayon.</span></td>
                     </tr>
                 @endforelse
             </tbody>

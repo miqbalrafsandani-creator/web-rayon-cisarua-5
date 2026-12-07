@@ -5,7 +5,7 @@
     <div>
         <p class="eyebrow">Kegiatan</p>
         <h1 class="page-title mt-1">Informasi</h1>
-        <p class="page-subtitle">Pengumuman dan kegiatan rayon Cisarua 5.</p>
+        <p class="page-subtitle">Pengumuman dan kegiatan {{ app(\App\Support\CurrentRayon::class)->get()?->name ?? 'rayon aktif' }}.</p>
     </div>
     @if (auth()->user()->isAdmin())
         <a href="{{ route('events.create') }}" class="btn btn-primary">
@@ -41,7 +41,7 @@
                     </div>
                     <p class="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
                         <i data-lucide="calendar" class="h-3.5 w-3.5"></i>
-                        {{ $event->starts_at->translatedFormat('d M Y') }} &bull; {{ $event->starts_at->format('H.i') }}
+                        {{ $event->starts_at->locale('id')->translatedFormat('d M Y') }} &bull; {{ $event->starts_at->format('H.i') }}
                         @if ($event->location)
                             <span class="inline-flex items-center gap-1">
                                 <i data-lucide="map-pin" class="h-3.5 w-3.5"></i>

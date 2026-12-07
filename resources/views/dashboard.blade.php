@@ -5,12 +5,21 @@
     <div>
         <p class="eyebrow">{{ $isGlobalDashboard ? 'Ringkasan Global' : 'Ringkasan Rayon' }}</p>
         <h1 class="page-title mt-1">Dashboard</h1>
-        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. Berikut gambaran {{ $isGlobalDashboard ? 'seluruh rayon' : 'rayon' }} hari ini.</p>
+        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. {{ $personalStudent ? 'Berikut ringkasan rayon dan jadwal piketmu hari ini.' : 'Berikut gambaran '.($isGlobalDashboard ? 'seluruh rayon' : 'rayon').' hari ini.' }}</p>
     </div>
-    <p class="flex items-center gap-2 text-sm text-muted">
-        <i data-lucide="calendar" class="h-4 w-4"></i>
-        {{ now()->translatedFormat('l, d F Y') }}
-    </p>
+    <div class="flex flex-col items-start gap-2 sm:items-end">
+        @php $activeRayon = app(\App\Support\CurrentRayon::class)->get(); @endphp
+        @if ($activeRayon)
+            <p class="badge badge-brand" title="{{ $activeRayon->name }}">
+                <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
+                {{ $isGlobalDashboard ? 'Konteks aktif: '.$activeRayon->name : $activeRayon->name }}
+            </p>
+        @endif
+        <p class="flex items-center gap-2 text-sm text-muted">
+            <i data-lucide="calendar" class="h-4 w-4"></i>
+            {{ now()->locale('id')->translatedFormat('l, d F Y') }}
+        </p>
+    </div>
 </div>
 
 <section class="panel mt-6 overflow-hidden">
@@ -65,7 +74,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div>
             <h2 class="card-title">Kehadiran Hari Ini</h2>
-            <p class="card-subtitle">{{ $isGlobalDashboard ? 'Seluruh rayon • ' : '' }}Ringkasan untuk {{ now()->translatedFormat('l, d F Y') }}</p>
+            <p class="card-subtitle">{{ $isGlobalDashboard ? 'Seluruh rayon • ' : '' }}Ringkasan untuk {{ now()->locale('id')->translatedFormat('l, d F Y') }}</p>
         </div>
         <a href="{{ route('attendances.index') }}" class="link-primary shrink-0">Buka Kehadiran</a>
     </div>
@@ -153,12 +162,12 @@
                 <a href="{{ route('events.show', $event) }}" class="group flex items-center gap-3.5 py-3.5">
                     <span class="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-amber-50 text-amber-700 ring-1 ring-amber-600/20 ring-inset">
                         <span class="text-[15px] leading-none font-semibold">{{ $event->starts_at->format('d') }}</span>
-                        <span class="mt-0.5 text-[10px] font-semibold tracking-wide uppercase">{{ $event->starts_at->translatedFormat('M') }}</span>
+                        <span class="mt-0.5 text-[10px] font-semibold tracking-wide uppercase">{{ $event->starts_at->locale('id')->translatedFormat('M') }}</span>
                     </span>
                     <span class="min-w-0">
                         <span class="block truncate text-sm font-medium text-ink group-hover:text-brand-700">{{ $event->title }}</span>
                         <span class="mt-0.5 block text-xs text-muted">
-                            {{ $event->starts_at->translatedFormat('l') }} &bull; {{ $event->starts_at->format('H.i') }}
+                            {{ $event->starts_at->locale('id')->translatedFormat('l') }} &bull; {{ $event->starts_at->format('H.i') }}
                             @if ($event->location)
                                 &bull; {{ $event->location }}
                             @endif

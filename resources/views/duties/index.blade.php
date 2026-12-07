@@ -64,7 +64,12 @@
             </div>
         </article>
     @empty
-        <p class="panel panel-pad text-center text-sm text-muted md:col-span-2">Belum ada jadwal piket.</p>
+        <div class="panel md:col-span-2">
+            <div class="empty-block">
+                <i data-lucide="calendar-days" class="h-6 w-6 text-brand-600"></i>
+                <span>Belum ada jadwal piket.</span>
+            </div>
+        </div>
     @endforelse
 </div>
 

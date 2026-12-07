@@ -1,5 +1,6 @@
 import {
     ArrowLeft,
+    ArrowRight,
     Award,
     BookOpen,
     Briefcase,
@@ -24,6 +25,7 @@ import {
     LayoutDashboard,
     LogOut,
     Mail,
+    Map,
     MapPin,
     Megaphone,
     Paperclip,
@@ -48,6 +50,7 @@ import {
 
 const icons = {
     ArrowLeft,
+    ArrowRight,
     Award,
     BookOpen,
     Briefcase,
@@ -72,6 +75,7 @@ const icons = {
     LayoutDashboard,
     LogOut,
     Mail,
+    Map,
     MapPin,
     Megaphone,
     Paperclip,
