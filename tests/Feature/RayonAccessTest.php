@@ -1677,6 +1677,42 @@ class RayonAccessTest extends TestCase
         $this->actingAs($orphan)->get("/students/{$w['b']['student']->id}")->assertNotFound();
     }
 
+    public function test_orphan_account_without_rayon_is_blocked_from_operational_and_personal_pages(): void
+    {
+        $w = $this->makeWorld();
+        $orphan = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => null,
+            'siswa_id' => null,
+        ]);
+
+        foreach ([
+            '/dashboard',
+            '/schedules',
+            '/events',
+            '/kehadiran-siswa',
+            '/piket-rayon',
+            "/students/{$w['a']['student']->id}",
+        ] as $path) {
+            $this->actingAs($orphan)->get($path)->assertForbidden();
+            $this->assertNull(app(CurrentRayon::class)->id());
+        }
+
+        $this->assertFalse($orphan->student()->exists());
+
+        $inactiveRayon = Rayon::create([
+            'name' => 'Rayon Nonaktif',
+            'code' => 'rayon-nonaktif-switch',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($w['superAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->post(route('rayon.switch'), ['rayon_id' => $inactiveRayon->id])
+            ->assertSessionHasErrors('rayon_id')
+            ->assertSessionHas('active_rayon_id', $w['rayonA']->id);
+    }
+
     public function test_assign_rayon_rejects_ineligible_actors_targets_and_rayons(): void
     {
         $w = $this->makeWorld();
