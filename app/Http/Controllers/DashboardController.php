@@ -14,7 +14,6 @@ class DashboardController extends Controller
     public function index(): View
     {
         $today = Carbon::today()->locale('id');
-        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
 
         $todayDuties = DutySchedule::query()
             ->where('day', $today->dayName)
@@ -65,15 +64,6 @@ class DashboardController extends Controller
             ? $todayDuties->where('student_id', $personalStudent->id)->values()
             : collect();
 
-        $personalWeekCounts = $personalStudent
-            ? $personalStudent->attendances()
-                ->forWeek($today)
-                ->select('category')
-                ->selectRaw('COUNT(*) as total')
-                ->groupBy('category')
-                ->pluck('total', 'category')
-            : collect();
-
         return view('dashboard', [
             'totalStudents' => Student::count(),
             'classDistribution' => Student::query()
@@ -93,7 +83,6 @@ class DashboardController extends Controller
             'attendanceToday' => $attendanceToday,
             'personalStudent' => $personalStudent,
             'personalDuties' => $personalDuties,
-            'personalWeekCounts' => $personalWeekCounts,
             'upcomingEvents' => Event::where('is_published', true)
                 ->where('starts_at', '>=', now())
                 ->orderBy('starts_at')

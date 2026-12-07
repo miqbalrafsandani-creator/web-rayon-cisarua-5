@@ -20,15 +20,27 @@
         'Alfa' => 'bg-red-800 text-white',
         'Libur' => 'badge-neutral',
     ];
-    $recapStats = [
-        ['label' => 'Hadir', 'value' => $attendanceRecap['Hadir'] ?? 0, 'border' => 'border-t-emerald-500', 'icon' => 'user-check'],
-        ['label' => 'Izin', 'value' => $attendanceRecap['Izin'] ?? 0, 'border' => 'border-t-sky-500', 'icon' => 'mail'],
-        ['label' => 'Sakit', 'value' => $attendanceRecap['Sakit'] ?? 0, 'border' => 'border-t-rose-500', 'icon' => 'thermometer'],
-        ['label' => 'PKL', 'value' => $attendanceRecap['PKL'] ?? 0, 'border' => 'border-t-violet-500', 'icon' => 'briefcase'],
-        ['label' => 'Dispensasi', 'value' => $attendanceRecap['Dispensasi'] ?? 0, 'border' => 'border-t-amber-500', 'icon' => 'clock'],
-        ['label' => 'Alfa', 'value' => $attendanceRecap['Alfa'] ?? 0, 'border' => 'border-t-red-800', 'icon' => 'user-x'],
-        ['label' => 'Belum Diisi', 'value' => $attendanceRecap['Belum Diisi'] ?? 0, 'border' => 'border-t-stone-400', 'icon' => 'clipboard-list'],
+    $attendanceCardStyles = [
+        'Hadir' => ['border' => 'border-t-emerald-500', 'icon' => 'user-check', 'dot' => 'bg-emerald-500'],
+        'Izin' => ['border' => 'border-t-sky-500', 'icon' => 'mail', 'dot' => 'bg-sky-500'],
+        'Sakit' => ['border' => 'border-t-rose-500', 'icon' => 'thermometer', 'dot' => 'bg-rose-500'],
+        'PKL' => ['border' => 'border-t-violet-500', 'icon' => 'briefcase', 'dot' => 'bg-violet-500'],
+        'Dispensasi' => ['border' => 'border-t-amber-500', 'icon' => 'clock', 'dot' => 'bg-amber-500'],
+        'Alfa' => ['border' => 'border-t-red-800', 'icon' => 'user-x', 'dot' => 'bg-red-800'],
+        'Libur' => ['border' => 'border-t-stone-400', 'icon' => 'sun', 'dot' => 'bg-stone-400'],
+        'Belum Diisi' => ['border' => 'border-t-stone-400', 'icon' => 'clipboard-list', 'dot' => 'bg-stone-400'],
     ];
+    $recapStats = [];
+    foreach (['Hadir', 'Izin', 'Sakit', 'PKL', 'Dispensasi', 'Alfa', 'Belum Diisi'] as $category) {
+        $recapStats[] = ['label' => $category, 'value' => $attendanceRecap[$category] ?? 0, ...$attendanceCardStyles[$category]];
+    }
+    $weeklyRecapStats = [];
+    foreach ($attendanceCategories as $category) {
+        $weeklyRecapStats[] = ['label' => $category, 'value' => $attendanceWeekRecap[$category] ?? 0, ...$attendanceCardStyles[$category]];
+    }
+    $weeklyPresentTotal = $attendanceWeekRecap['Hadir'] ?? 0;
+    $weeklyAbsentTotal = ($attendanceWeekRecap['Izin'] ?? 0) + ($attendanceWeekRecap['Sakit'] ?? 0) + ($attendanceWeekRecap['PKL'] ?? 0) + ($attendanceWeekRecap['Dispensasi'] ?? 0) + ($attendanceWeekRecap['Alfa'] ?? 0);
+    $weeklyRecordedTotal = array_sum($attendanceWeekRecap);
 @endphp
 
     <div>
@@ -54,6 +66,51 @@
                     <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $stat['value'] }}</p>
                 </div>
             @endforeach
+        </div>
+    </div>
+
+    <div class="panel panel-pad mt-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h3 class="card-title">{{ auth()->user()->isAdmin() ? 'Rekap Kehadiran Minggu Ini' : 'Kehadiran Saya Minggu Ini' }}</h3>
+                <p class="card-subtitle mt-0.5">Ringkasan statistik minggu berjalan.</p>
+            </div>
+            <p class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1 text-xs whitespace-nowrap text-muted">
+                <i data-lucide="calendar" class="h-3.5 w-3.5 shrink-0"></i>
+                {{ $attendanceWeekStart->translatedFormat('d M Y') }} &ndash; {{ $attendanceWeekEnd->translatedFormat('d M Y') }}
+            </p>
+        </div>
+
+        <div class="mt-5 grid gap-6 lg:grid-cols-5">
+            <div class="lg:col-span-2">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl border border-line bg-paper p-4">
+                        <p class="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
+                            <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                            Total Hadir
+                        </p>
+                        <p class="mt-2 text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $weeklyPresentTotal }}</p>
+                    </div>
+                    <div class="rounded-xl border border-line bg-paper p-4">
+                        <p class="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
+                            <span class="h-2 w-2 shrink-0 rounded-full bg-stone-500" aria-hidden="true"></span>
+                            Total Ketidakhadiran
+                        </p>
+                        <p class="mt-2 text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $weeklyAbsentTotal }}</p>
+                    </div>
+                </div>
+                <p class="mt-3 text-xs text-muted">Total tercatat minggu ini: {{ $weeklyRecordedTotal }}</p>
+            </div>
+
+            <ul class="grid content-start gap-x-8 sm:grid-cols-2 lg:col-span-3">
+                @foreach ($weeklyRecapStats as $stat)
+                    <li class="flex items-center gap-2.5 border-b border-line/70 py-2">
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-full {{ $stat['dot'] }}" aria-hidden="true"></span>
+                        <span class="flex-1 text-sm text-ink-soft">{{ $stat['label'] }}</span>
+                        <span class="text-sm font-semibold text-ink tabular-nums">{{ $stat['value'] }}</span>
+                    </li>
+                @endforeach
+            </ul>
         </div>
     </div>
 

@@ -22,6 +22,8 @@ class StudentAttendanceController extends Controller
     public function index(Request $request): View
     {
         $attendanceDate = $this->selectedAttendanceDate($request);
+        $today = Carbon::today()->locale('id');
+        $weekStart = $today->copy()->startOfWeek(Carbon::MONDAY);
 
         $personalId = $request->user()->isAdmin() ? null : $request->user()->student?->id;
 
@@ -59,6 +61,9 @@ class StudentAttendanceController extends Controller
             'attendanceDate' => $attendanceDate,
             'attendanceCategories' => StudentAttendance::CATEGORIES,
             'attendanceRecap' => $this->attendanceRecap($attendanceDate, $personalId),
+            'attendanceWeekRecap' => $this->weeklyAttendanceRecap($today, $personalId),
+            'attendanceWeekStart' => $weekStart,
+            'attendanceWeekEnd' => $weekStart->copy()->addDays(6),
         ]);
     }
 
@@ -330,6 +335,30 @@ class StudentAttendanceController extends Controller
 
         $totalStudents = $studentId !== null ? 1 : Student::count();
         $recap['Belum Diisi'] = max($totalStudents - $recordedStudents, 0);
+
+        return $recap;
+    }
+
+    /**
+     * Rekap kehadiran per kategori untuk minggu berjalan, dihitung dari catatan kehadiran.
+     *
+     * @return array<string, int>
+     */
+    private function weeklyAttendanceRecap(Carbon $date, ?int $studentId = null): array
+    {
+        $counts = StudentAttendance::query()
+            ->forWeek($date)
+            ->when($studentId !== null, fn ($query) => $query->where('siswa_id', $studentId))
+            ->select('category')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('category')
+            ->pluck('total', 'category');
+
+        $recap = [];
+
+        foreach (StudentAttendance::CATEGORIES as $category) {
+            $recap[$category] = (int) ($counts[$category] ?? 0);
+        }
 
         return $recap;
     }

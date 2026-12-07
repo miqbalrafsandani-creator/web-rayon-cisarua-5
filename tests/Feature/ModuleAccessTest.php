@@ -1498,7 +1498,99 @@ class ModuleAccessTest extends TestCase
             ->get('/dashboard')
             ->assertOk()
             ->assertSee('Piket Saya Hari Ini')
-            ->assertSee('Kehadiran Saya Minggu Ini');
+            ->assertDontSee('Kehadiran Saya Minggu Ini');
+    }
+
+    public function test_student_weekly_attendance_recap_moves_to_attendance_page_with_actual_counts(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $andiUser = User::factory()->create(['nis' => '995001', 'role' => 'student']);
+
+        $andi = Student::create([
+            'user_id' => $andiUser->id,
+            'nis' => '995001',
+            'full_name' => 'Andi Pratama',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+        $rina = Student::create([
+            'nis' => '995002',
+            'full_name' => 'Rina Lestari',
+            'class_level' => 'XI',
+            'rombel' => 'PPLG XI-1',
+            'major' => 'PPLG',
+        ]);
+
+        $monday = Carbon::today()->startOfWeek(Carbon::MONDAY);
+
+        StudentAttendance::create([
+            'siswa_id' => $andi->id,
+            'attendance_date' => $monday->format('Y-m-d'),
+            'category' => 'Hadir',
+            'recorded_by' => $admin->id,
+        ]);
+        StudentAttendance::create([
+            'siswa_id' => $andi->id,
+            'attendance_date' => $monday->copy()->addDay()->format('Y-m-d'),
+            'category' => 'Hadir',
+            'recorded_by' => $admin->id,
+        ]);
+        StudentAttendance::create([
+            'siswa_id' => $andi->id,
+            'attendance_date' => $monday->copy()->addDays(2)->format('Y-m-d'),
+            'category' => 'Sakit',
+            'recorded_by' => $admin->id,
+        ]);
+        StudentAttendance::create([
+            'siswa_id' => $andi->id,
+            'attendance_date' => $monday->copy()->addDays(6)->format('Y-m-d'),
+            'category' => 'Libur',
+            'recorded_by' => $admin->id,
+        ]);
+        StudentAttendance::create([
+            'siswa_id' => $andi->id,
+            'attendance_date' => $monday->copy()->subWeek()->format('Y-m-d'),
+            'category' => 'Alfa',
+            'recorded_by' => $admin->id,
+        ]);
+        StudentAttendance::create([
+            'siswa_id' => $rina->id,
+            'attendance_date' => $monday->format('Y-m-d'),
+            'category' => 'Hadir',
+            'recorded_by' => $admin->id,
+        ]);
+
+        $this->actingAs($andiUser)
+            ->get('/kehadiran-siswa')
+            ->assertOk()
+            ->assertSeeInOrder(['Rekap Kehadiran Siswa', 'Kehadiran Saya Minggu Ini', 'Total Hadir', 'Total Ketidakhadiran'])
+            ->assertViewHas('attendanceWeekRecap', [
+                'Hadir' => 2,
+                'Izin' => 0,
+                'Sakit' => 1,
+                'PKL' => 0,
+                'Dispensasi' => 0,
+                'Alfa' => 0,
+                'Libur' => 1,
+            ]);
+
+        $this->actingAs($admin)
+            ->get('/kehadiran-siswa')
+            ->assertOk()
+            ->assertSee('Total Hadir')
+            ->assertSee('Total Ketidakhadiran')
+            ->assertSee('Rekap Kehadiran Minggu Ini')
+            ->assertViewHas('attendanceWeekRecap', [
+                'Hadir' => 3,
+                'Izin' => 0,
+                'Sakit' => 1,
+                'PKL' => 0,
+                'Dispensasi' => 0,
+                'Alfa' => 0,
+                'Libur' => 1,
+            ]);
     }
 
     public function test_student_profile_shows_attendance_recap(): void

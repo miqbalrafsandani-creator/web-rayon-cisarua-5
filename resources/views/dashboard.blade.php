@@ -83,32 +83,21 @@
 </section>
 
 @if ($personalStudent)
-    <div class="mt-5 grid gap-5 md:grid-cols-2">
-        <section class="panel panel-pad">
-            <h2 class="card-title">Piket Saya Hari Ini</h2>
-            <p class="card-subtitle">Jadwal piket saya untuk hari ini.</p>
-            <div class="mt-3 divide-y divide-line/70">
-                @forelse ($personalDuties as $duty)
-                    @php $status = $duty->executions->first()?->status ?? 'Belum Piket'; @endphp
-                    <div class="flex items-center gap-3 py-3 text-sm">
-                        <span class="badge {{ $duty->type === 'toilet' ? 'badge-cyan' : 'badge-brand' }} shrink-0">Piket {{ ucfirst($duty->type) }}</span>
-                        <span class="badge {{ $executionBadges[$status] ?? 'badge-neutral' }}">{{ $status }}</span>
-                    </div>
-                @empty
-                    <p class="py-4 text-sm text-muted">Tidak ada jadwal piket saya hari ini.</p>
-                @endforelse
-            </div>
-        </section>
-        <section class="panel panel-pad">
-            <h2 class="card-title">Kehadiran Saya Minggu Ini</h2>
-            <p class="card-subtitle">Rekap kehadiran saya minggu berjalan.</p>
-            <p class="mt-3 text-sm leading-relaxed text-ink">
-                @foreach (['Hadir', 'Izin', 'Sakit', 'PKL', 'Dispensasi', 'Alfa', 'Libur'] as $category)
-                    {{ $category }}: <strong>{{ $personalWeekCounts[$category] ?? 0 }}</strong>{{ $loop->last ? '.' : ' • ' }}
-                @endforeach
-            </p>
-        </section>
-    </div>
+    <section class="panel panel-pad mt-5">
+        <h2 class="card-title">Piket Saya Hari Ini</h2>
+        <p class="card-subtitle">Jadwal piket saya untuk hari ini.</p>
+        <div class="mt-3 divide-y divide-line/70">
+            @forelse ($personalDuties as $duty)
+                @php $status = $duty->executions->first()?->status ?? 'Belum Piket'; @endphp
+                <div class="flex items-center gap-3 py-3 text-sm">
+                    <span class="badge {{ $duty->type === 'toilet' ? 'badge-cyan' : 'badge-brand' }} shrink-0">Piket {{ ucfirst($duty->type) }}</span>
+                    <span class="badge {{ $executionBadges[$status] ?? 'badge-neutral' }}">{{ $status }}</span>
+                </div>
+            @empty
+                <p class="py-4 text-sm text-muted">Tidak ada jadwal piket saya hari ini.</p>
+            @endforelse
+        </div>
+    </section>
 @endif
 
 <div class="mt-5 grid gap-5 lg:grid-cols-5">
