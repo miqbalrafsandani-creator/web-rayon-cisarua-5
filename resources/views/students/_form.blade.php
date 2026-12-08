@@ -52,22 +52,6 @@
         <input name="phone" value="{{ old('phone', $student->phone ?? '') }}" placeholder="Boleh dikosongkan" class="field">
     </div>
 </div>
-<div class="mt-7 border-t border-line pt-5">
-    <h3 class="card-title">Akun Login Siswa (opsional)</h3>
-    <p class="field-hint mt-1">Isi email dan password untuk membuatkan akun login siswa ini.</p>
-    <div class="mt-4 grid gap-5 md:grid-cols-2">
-        <div>
-            <label class="field-label">Email Akun</label>
-            <input type="email" name="account_email" value="{{ old('account_email', $student->user?->email ?? '') }}" placeholder="email@siswa.com" class="field" @disabled(isset($student) && $student->user)">
-        </div>
-        @unless (isset($student) && $student->user)
-            <div>
-                <label class="field-label">Password Akun</label>
-                <input type="password" name="account_password" class="field" placeholder="Minimal 8 karakter">
-            </div>
-        @endunless
-    </div>
-</div>
 <div class="mt-7 flex justify-end gap-3 border-t border-line pt-5">
     <a href="{{ route('students.index') }}" class="btn btn-secondary">Batal</a>
     <button class="btn btn-primary">{{ $buttonText }}</button>

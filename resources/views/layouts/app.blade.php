@@ -4,21 +4,65 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title ?? 'RAYONKU — Satu Platform, Semua Informasi Rayon' }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-rayonku.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen">
     <div class="flex min-h-screen flex-col md:flex-row">
-        <aside class="flex w-full shrink-0 flex-col border-b border-line bg-white md:sticky md:top-0 md:h-screen md:w-[252px] md:border-r md:border-b-0">
+        <aside class="flex w-full shrink-0 flex-col overflow-y-auto overscroll-contain border-b border-line bg-white md:sticky md:top-0 md:h-dvh md:w-[252px] md:border-r md:border-b-0">
             <div class="px-5 pt-5 pb-4 md:px-6 md:pt-6 md:pb-5">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-800 text-[17px] font-bold tracking-tight text-white shadow-sm">R</span>
+                    <img src="{{ asset('images/logo-rayonku.png') }}" alt="RAYONKU" class="h-14 w-auto object-contain">
                     <span class="leading-tight">
                         <span class="block text-[16px] font-bold tracking-tight text-ink">RAYONKU</span>
                         <span class="block text-xs text-muted">Semua Informasi Rayon</span>
                     </span>
                 </a>
                 @php $activeRayon = app(\App\Support\CurrentRayon::class)->get(); @endphp
-                @if ($activeRayon)
+                @if (auth()->user()?->isGlobalOperator())
+                    @php
+                        $switchableGroups = \App\Models\RayonGroup::query()
+                            ->whereHas('rayons', fn ($query) => $query->where('is_active', true))
+                            ->with(['rayons' => function ($query) {
+                                $query->where('is_active', true)->orderByRaw('LENGTH(name) ASC, name ASC');
+                            }])
+                            ->orderBy('name')
+                            ->get(['id', 'name']);
+                        $ungroupedRayons = \App\Models\Rayon::query()
+                            ->where('is_active', true)
+                            ->whereNull('rayon_group_id')
+                            ->orderByRaw('LENGTH(name) ASC, name ASC')
+                            ->get(['id', 'name']);
+                    @endphp
+                    @if ($switchableGroups->isNotEmpty() || $ungroupedRayons->isNotEmpty())
+                        <form method="POST" action="{{ route('rayon.switch') }}" class="mt-3">
+                            @csrf
+                            <label for="active-rayon" class="field-label">Rayon Aktif</label>
+                            <div class="flex gap-2">
+                                <select id="active-rayon" name="rayon_id" class="field flex-1">
+                                    @foreach ($switchableGroups as $switchableGroup)
+                                        <optgroup label="{{ $switchableGroup->name }}">
+                                            @foreach ($switchableGroup->rayons as $rayonOption)
+                                                <option value="{{ $rayonOption->id }}" @selected($activeRayon?->id === $rayonOption->id)>{{ $rayonOption->name }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endforeach
+                                    @if ($ungroupedRayons->isNotEmpty())
+                                        <optgroup label="Rayon Lainnya">
+                                            @foreach ($ungroupedRayons as $rayonOption)
+                                                <option value="{{ $rayonOption->id }}" @selected($activeRayon?->id === $rayonOption->id)>{{ $rayonOption->name }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    @endif
+                                </select>
+                                <button type="submit" class="btn btn-primary btn-sm shrink-0" title="Ganti rayon aktif">
+                                    <i data-lucide="check" class="h-4 w-4"></i>
+                                    <span class="sr-only">Ganti rayon aktif</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                @elseif ($activeRayon)
                     <p class="badge badge-brand mt-3 max-w-full" title="{{ $activeRayon->name }}">
                         <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
                         <span class="truncate">{{ $activeRayon->name }}</span>
@@ -43,11 +87,15 @@
                         ['label' => 'Informasi', 'icon' => 'megaphone', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
                     ];
 
+                    if (auth()->user()?->student || auth()->user()?->siswa) {
+                        $navItems[] = ['label' => 'Profil Saya', 'icon' => 'user-round', 'route' => 'profile.show', 'active' => request()->routeIs('profile.*')];
+                    }
+
                     if (auth()->user()?->isSuperAdmin()) {
                         $navItems[] = ['label' => 'Kelola Rayon', 'icon' => 'map', 'route' => 'rayons.index', 'active' => request()->routeIs('rayons.*')];
                     }
 
-                    if (auth()->user()?->isGlobalOperator()) {
+                    if (auth()->user()?->canManageRayon()) {
                         $navItems[] = ['label' => 'Kelola Akun', 'icon' => 'users', 'route' => 'users.index', 'active' => request()->routeIs('users.*')];
                     }
                 @endphp

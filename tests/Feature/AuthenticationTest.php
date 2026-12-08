@@ -18,6 +18,11 @@ class AuthenticationTest extends TestCase
         return Rayon::query()->where('code', 'cisarua-5')->value('id');
     }
 
+    public function test_highlight_button_demo_route_is_removed(): void
+    {
+        $this->get('/ui/highlight-button')->assertNotFound();
+    }
+
     public function test_guest_can_view_login_page(): void
     {
         $this->get('/login')
@@ -70,7 +75,7 @@ class AuthenticationTest extends TestCase
         ])->assertRedirect('/dashboard');
 
         $this->assertAuthenticatedAs($studentUser);
-        $this->get('/students')->assertRedirect("/students/{$student->id}");
+        $this->get('/students')->assertOk()->assertSee('Siswa Uji');
         $this->get('/students/create')->assertForbidden();
         $this->post('/logout')->assertRedirect('/');
         $this->assertGuest();

@@ -1,12 +1,13 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 /*
  * Design system — RAYONKU (Satu Platform, Semua Informasi Rayon)
- * Palet: hijau institusional yang tenang di atas kertas hangat netral,
- * dengan aksen kuningan yang dipakai sangat hemat. Tanpa gradien.
+ * Palet: hijau institusional yang tenang di atas latar netral slate yang
+ * bersih (#f8fafc), dengan aksen kuningan yang dipakai sangat hemat. Tanpa gradien.
  * Token dan komponen di lapisan ini adalah satu-satunya sumber gaya
  * tampilan; halaman tidak mendefinisikan warna/spacing sendiri-sendiri
  * selain nilai turunan dari token di bawah.
@@ -15,11 +16,11 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
-    --color-paper: #f6f4ee;
+    --color-paper: #f8fafc;
     --color-ink: #182420;
-    --color-ink-soft: #44534c;
-    --color-muted: #71807a;
-    --color-line: #e4dfd3;
+    --color-ink-soft: #475569;
+    --color-muted: #64748b;
+    --color-line: #e2e8f0;
 
     --color-brand-50: #eef5f0;
     --color-brand-100: #dcebe1;
@@ -36,7 +37,95 @@
     --color-brass-500: #b7791f;
     --color-brass-600: #9c671c;
 
-    --shadow-panel: 0 1px 2px rgb(20 35 28 / 0.05), 0 10px 28px -18px rgb(20 35 28 / 0.16);
+    --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -16px rgb(15 23 42 / 0.10);
+}
+
+/*
+ * shadcn/ui tokens (Tailwind 4, CSS variables) — values are mapped to the
+ * RAYONKU palette above so utilities such as bg-primary, bg-background, and
+ * ring-ring used by components/ui/button.tsx stay on-brand.
+ */
+:root {
+    --radius: 0.5rem;
+    --background: #f8fafc;
+    --foreground: #182420;
+    --card: #ffffff;
+    --card-foreground: #182420;
+    --popover: #ffffff;
+    --popover-foreground: #182420;
+    --primary: #21543c;
+    --primary-foreground: #ffffff;
+    --secondary: #eef5f0;
+    --secondary-foreground: #1b4431;
+    --muted: #eef5f0;
+    --muted-foreground: #64748b;
+    --accent: #dcebe1;
+    --accent-foreground: #143324;
+    --destructive: #dc2626;
+    --border: #e2e8f0;
+    --input: #e2e8f0;
+    --ring: #2c6b4c;
+}
+
+.dark {
+    --background: #0a2016;
+    --foreground: #f6f4ee;
+    --card: #143324;
+    --card-foreground: #f6f4ee;
+    --popover: #143324;
+    --popover-foreground: #f6f4ee;
+    --primary: #8fbba4;
+    --primary-foreground: #0a2016;
+    --secondary: #1b4431;
+    --secondary-foreground: #f6f4ee;
+    --muted: #1b4431;
+    --muted-foreground: #b9d7c6;
+    --accent: #21543c;
+    --accent-foreground: #f6f4ee;
+    --destructive: #f87171;
+    --border: rgb(255 255 255 / 0.12);
+    --input: rgb(255 255 255 / 0.15);
+    --ring: #8fbba4;
+    --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme inline {
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    /* --color-muted stays the project's text grey (#71807a in @theme above);
+       shadcn's --muted surface token is intentionally not mapped to it. */
+    --color-muted-foreground: var(--muted-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-destructive: var(--destructive);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}
+
+@keyframes highlight-button-ripple {
+    0% {
+        opacity: 1;
+        width: 0;
+        height: 0;
+    }
+    to {
+        opacity: 0;
+        width: 200%;
+        height: 200%;
+    }
 }
 
 @layer base {
@@ -89,9 +178,59 @@
         @apply p-5 sm:p-6;
     }
 
+    /* Chevron accordion kelompok rayon pada halaman Kelola Rayon */
+    details.rayon-group[open] .rayon-chevron {
+        transform: rotate(180deg);
+    }
+
     /* ---------- Tombol ---------- */
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 focus-visible:ring-4 focus-visible:ring-brand-600/15 focus-visible:outline-none active:translate-y-px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    /* Efek HighlightButton (components/ui/highlight-button.tsx) untuk semua
+       .btn: glow mengikuti kursor, overlay tipis, dan ripple saat diklik.
+       Elemen efek dibuat oleh initHighlightButtons() di resources/js/app.js
+       dan label tombol dibungkus .highlight-button-label agar selalu di atas. */
+    .highlight-button-label {
+        @apply relative z-10 inline-flex items-center justify-center;
+        gap: inherit;
+    }
+
+    .highlight-button-glow {
+        @apply pointer-events-none absolute rounded-full opacity-0 transition-opacity duration-100 ease-out;
+        width: 56px;
+        height: 56px;
+        background-color: color-mix(in oklab, currentColor 55%, transparent);
+        filter: blur(24px);
+        transform: translate(-50%, -50%);
+    }
+
+    .highlight-button-overlay {
+        @apply pointer-events-none absolute inset-0 rounded-md;
+        background-color: color-mix(in oklab, currentColor 4%, transparent);
+    }
+
+    .highlight-button-ripple {
+        @apply pointer-events-none absolute rounded-full opacity-0;
+        background-color: color-mix(in oklab, currentColor 55%, transparent);
+        transform: translate(-50%, -50%);
+    }
+
+    .highlight-button-ripple.is-active {
+        animation: highlight-button-ripple 0.6s ease-out forwards;
+    }
+
+    .btn.is-highlight-hovering {
+        border-color: color-mix(in oklab, currentColor 58%, transparent);
+        outline: 1px solid color-mix(in oklab, currentColor 58%, transparent);
+        outline-offset: -1px;
+    }
+
+    .btn.is-highlight-hovering .highlight-button-glow {
+        opacity: 1;
     }
 
     .btn-primary {
@@ -215,7 +354,7 @@
         @apply w-full text-left text-sm;
 
         thead th {
-            @apply border-b border-line bg-[#fbfaf6] px-5 py-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
+            @apply border-b border-line bg-[#f1f5f9] px-5 py-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
         }
 
         tbody tr {

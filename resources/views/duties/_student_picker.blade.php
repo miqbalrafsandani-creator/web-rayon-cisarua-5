@@ -27,7 +27,7 @@
         value="{{ $selectedStudent?->full_name }}"
         autocomplete="off"
         required
-        placeholder="Ketik nama siswa..."
+        placeholder="Masukkan nama atau NIS siswa"
         class="field pl-10"
     >
     <div data-student-results class="absolute z-20 mt-1.5 hidden max-h-60 w-full overflow-y-auto rounded-lg border border-line bg-white py-1.5 shadow-panel"></div>

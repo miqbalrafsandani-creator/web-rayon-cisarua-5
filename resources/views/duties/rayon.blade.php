@@ -55,34 +55,34 @@
             </form>
         @endif
     </div>
-    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div class="rounded-xl border border-line border-t-4 border-t-brand-600 bg-paper p-4">
-            <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Total Jadwal</p>
-                <i data-lucide="users" class="h-4 w-4 shrink-0 text-muted"></i>
-            </div>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $dutyRecap['total'] }}</p>
+    <div class="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-5 lg:grid-cols-4">
+        <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <i data-lucide="users" class="h-3.5 w-3.5 shrink-0"></i>
+                Total Jadwal
+            </p>
+            <p class="mt-1.5 text-[30px] leading-none font-semibold tracking-tight text-brand-800 tabular-nums">{{ $dutyRecap['total'] }}</p>
         </div>
-        <div class="rounded-xl border border-line border-t-4 border-t-emerald-500 bg-paper p-4">
-            <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Sudah Piket</p>
-                <i data-lucide="user-check" class="h-4 w-4 shrink-0 text-muted"></i>
-            </div>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $dutyRecap['Sudah Piket'] }}</p>
+        <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <i data-lucide="user-check" class="h-3.5 w-3.5 shrink-0"></i>
+                Sudah Piket
+            </p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $dutyRecap['Sudah Piket'] }}</p>
         </div>
-        <div class="rounded-xl border border-line border-t-4 border-t-amber-500 bg-paper p-4">
-            <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Belum Piket</p>
-                <i data-lucide="clock" class="h-4 w-4 shrink-0 text-muted"></i>
-            </div>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $dutyRecap['Belum Piket'] }}</p>
+        <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <i data-lucide="clock" class="h-3.5 w-3.5 shrink-0"></i>
+                Belum Piket
+            </p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $dutyRecap['Belum Piket'] }}</p>
         </div>
-        <div class="rounded-xl border border-line border-t-4 border-t-sky-500 bg-paper p-4">
-            <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Izin</p>
-                <i data-lucide="mail" class="h-4 w-4 shrink-0 text-muted"></i>
-            </div>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $dutyRecap['Izin'] }}</p>
+        <div>
+            <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <i data-lucide="mail" class="h-3.5 w-3.5 shrink-0"></i>
+                Izin
+            </p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $dutyRecap['Izin'] }}</p>
         </div>
     </div>
 </div>

@@ -5,17 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="RAYONKU — Satu Platform, Semua Informasi Rayon SMK Wikrama Bogor.">
     <title>RAYONKU — Satu Platform, Semua Informasi Rayon</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-rayonku.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-paper font-sans text-ink antialiased">
     <header class="border-b border-line bg-white">
         <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-            <a href="{{ route('landing') }}" class="flex items-center gap-3">
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-800 text-[17px] font-bold tracking-tight text-white shadow-sm">R</span>
-                <span class="leading-tight">
-                    <span class="block text-[16px] font-bold tracking-tight text-ink">RAYONKU</span>
-                    <span class="block text-xs text-muted">SMK Wikrama Bogor</span>
-                </span>
+            <a href="{{ route('home') }}" class="flex items-center gap-3">
+                <img src="{{ asset('images/logo-rayonku.png') }}" alt="RAYONKU" class="h-12 w-auto object-contain md:h-16">
+                <span class="text-base font-bold tracking-tight text-ink">RAYONKU</span>
             </a>
             <nav class="flex items-center gap-2 sm:gap-3" aria-label="Navigasi halaman">
                 <a href="#fitur" class="link-action hidden sm:inline-block">Fitur</a>

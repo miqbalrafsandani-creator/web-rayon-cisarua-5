@@ -22,23 +22,31 @@
     </div>
 </div>
 
-<section class="panel mt-6 overflow-hidden">
-    <div class="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <div class="border-t-4 border-t-brand-600 bg-white p-5 sm:p-6">
-            <div class="flex items-center justify-between">
-                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Total Siswa</p>
-                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-600/15 ring-inset">
-                    <i data-lucide="users" class="h-[18px] w-[18px]"></i>
-                </span>
-            </div>
-            <p class="mt-2 text-[34px] leading-none font-semibold tracking-tight text-brand-800">{{ $totalStudents }}</p>
+{{-- Strip ringkasan tanpa kartu bersarang: total siswa sebagai angka utama,
+     tiga tingkat di bawahnya sebagai angka pendukung, dipisahkan whitespace
+     dan garis vertikal tipis. Satu keluarga warna brand untuk seluruhnya. --}}
+<section class="mt-8" aria-label="Ringkasan siswa">
+    <div class="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr] lg:gap-y-0">
+        <div>
+            <p class="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                <i data-lucide="users" class="h-4 w-4 text-brand-600"></i>
+                Total Siswa
+            </p>
+            <p class="mt-2 text-[40px] leading-none font-semibold tracking-tight text-brand-800 tabular-nums">{{ $totalStudents }}</p>
             <p class="mt-2 text-[13px] text-muted">siswa terdaftar di {{ $isGlobalDashboard ? 'seluruh rayon' : 'rayon' }}</p>
+            @php $totalForBar = $totalStudents ?: 1; @endphp
+            <p class="mt-4 text-[11px] tracking-wide text-muted uppercase">Komposisi per tingkat</p>
+            <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-brand-50" aria-hidden="true">
+                <div class="bg-brand-700" style="width: {{ round(($classDistribution['X'] ?? 0) / $totalForBar * 100, 1) }}%"></div>
+                <div class="bg-brand-400" style="width: {{ round(($classDistribution['XI'] ?? 0) / $totalForBar * 100, 1) }}%"></div>
+                <div class="bg-brand-200" style="width: {{ round(($classDistribution['XII'] ?? 0) / $totalForBar * 100, 1) }}%"></div>
+            </div>
         </div>
         @php
             $classStats = [
-                ['level' => 'X', 'border' => 'border-t-sky-500', 'chip' => 'bg-sky-50 text-sky-700 ring-sky-600/15', 'icon' => 'graduation-cap'],
-                ['level' => 'XI', 'border' => 'border-t-violet-500', 'chip' => 'bg-violet-50 text-violet-700 ring-violet-600/15', 'icon' => 'book-open'],
-                ['level' => 'XII', 'border' => 'border-t-amber-500', 'chip' => 'bg-amber-50 text-amber-700 ring-amber-600/15', 'icon' => 'award'],
+                ['level' => 'X'],
+                ['level' => 'XI'],
+                ['level' => 'XII'],
             ];
             $executionBadges = [
                 'Sudah Piket' => 'badge-emerald',
@@ -46,25 +54,24 @@
                 'Izin' => 'badge-sky',
             ];
             $attendanceCards = [
-                ['label' => 'Hadir', 'border' => 'border-t-emerald-500', 'icon' => 'user-check'],
-                ['label' => 'Izin', 'border' => 'border-t-sky-500', 'icon' => 'mail'],
-                ['label' => 'Sakit', 'border' => 'border-t-rose-500', 'icon' => 'thermometer'],
-                ['label' => 'PKL', 'border' => 'border-t-violet-500', 'icon' => 'briefcase'],
-                ['label' => 'Dispensasi', 'border' => 'border-t-amber-500', 'icon' => 'clock'],
-                ['label' => 'Alfa', 'border' => 'border-t-red-800', 'icon' => 'user-x'],
-                ['label' => 'Belum Diisi', 'border' => 'border-t-stone-400', 'icon' => 'clipboard-list'],
+                ['label' => 'Hadir', 'icon' => 'user-check'],
+                ['label' => 'Izin', 'icon' => 'mail'],
+                ['label' => 'Sakit', 'icon' => 'thermometer'],
+                ['label' => 'PKL', 'icon' => 'briefcase'],
+                ['label' => 'Dispensasi', 'icon' => 'clock'],
+                ['label' => 'Alfa', 'icon' => 'user-x'],
+                ['label' => 'Belum Diisi', 'icon' => 'clipboard-list'],
             ];
         @endphp
         @foreach ($classStats as $stat)
-            <div class="border-t-4 {{ $stat['border'] }} bg-white p-5 sm:p-6">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Kelas {{ $stat['level'] }}</p>
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg ring-1 ring-inset {{ $stat['chip'] }}">
-                        <i data-lucide="{{ $stat['icon'] }}" class="h-[18px] w-[18px]"></i>
-                    </span>
-                </div>
-                <p class="mt-2 text-[34px] leading-none font-semibold tracking-tight text-ink">{{ $classDistribution[$stat['level']] ?? 0 }}</p>
-                <p class="mt-2 text-[13px] text-muted">siswa kelas {{ $stat['level'] }}</p>
+            @php
+                $classCount = $classDistribution[$stat['level']] ?? 0;
+                $classPercent = $totalStudents ? round($classCount / $totalStudents * 100) : 0;
+            @endphp
+            <div class="lg:border-l lg:border-line lg:pl-8">
+                <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Kelas {{ $stat['level'] }}</p>
+                <p class="mt-2 text-[30px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $classCount }}</p>
+                <p class="mt-2 text-[13px] text-muted">siswa &middot; {{ $classPercent }}% dari total</p>
             </div>
         @endforeach
     </div>
@@ -78,14 +85,14 @@
         </div>
         <a href="{{ route('attendances.index') }}" class="link-primary shrink-0">Buka Kehadiran</a>
     </div>
-    <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+    <div class="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-5 md:grid-cols-4 xl:grid-cols-7">
         @foreach ($attendanceCards as $card)
-            <div class="rounded-xl border border-line border-t-4 {{ $card['border'] }} bg-paper p-4">
-                <div class="flex items-center justify-between gap-2">
-                    <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{{ $card['label'] }}</p>
-                    <i data-lucide="{{ $card['icon'] }}" class="h-4 w-4 shrink-0 text-muted"></i>
-                </div>
-                <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $attendanceToday[$card['label']] ?? 0 }}</p>
+            <div>
+                <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                    <i data-lucide="{{ $card['icon'] }}" class="h-3.5 w-3.5 shrink-0"></i>
+                    {{ $card['label'] }}
+                </p>
+                <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $attendanceToday[$card['label']] ?? 0 }}</p>
             </div>
         @endforeach
     </div>
@@ -194,14 +201,16 @@
     </div>
     <div class="mt-5 grid gap-x-10 gap-y-4 md:grid-cols-2">
         @php
+            // Satu warna aksen untuk seluruh bar: panjang bar yang membawa makna,
+            // bukan warna yang berbeda-beda per jurusan.
             $majorColors = [
-                'PPLG' => 'bg-sky-500',
-                'DKV' => 'bg-rose-500',
-                'TJKT' => 'bg-teal-500',
-                'HTL' => 'bg-amber-500',
-                'PMN' => 'bg-emerald-500',
-                'KLN' => 'bg-orange-500',
-                'MPLB' => 'bg-violet-500',
+                'PPLG' => 'bg-brand-600',
+                'DKV' => 'bg-brand-600',
+                'TJKT' => 'bg-brand-600',
+                'HTL' => 'bg-brand-600',
+                'PMN' => 'bg-brand-600',
+                'KLN' => 'bg-brand-600',
+                'MPLB' => 'bg-brand-600',
             ];
         @endphp
         @foreach (['PPLG', 'DKV', 'TJKT', 'HTL', 'PMN', 'KLN', 'MPLB'] as $major)
@@ -211,12 +220,10 @@
             @endphp
             <div>
                 <div class="mb-1.5 flex items-baseline justify-between text-sm">
-                    <span class="font-medium text-ink">
-                        <span class="mr-1.5 inline-block h-2.5 w-2.5 rounded-full {{ $majorColors[$major] }}"></span>{{ $major }}
-                    </span>
+                    <span class="font-medium text-ink">{{ $major }}</span>
                     <span class="text-muted">{{ $count }} siswa &bull; {{ $percent }}%</span>
                 </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-stone-200/70">
+                <div class="h-1.5 overflow-hidden rounded-full bg-brand-50">
                     <div class="h-full rounded-full {{ $majorColors[$major] }}" style="width: {{ $percent }}%"></div>
                 </div>
             </div>

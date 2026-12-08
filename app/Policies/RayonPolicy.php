@@ -24,6 +24,19 @@ class RayonPolicy
     }
 
     /**
+     * Determine whether the user can view the account list of a rayon:
+     * operator global untuk rayon mana pun, admin rayon hanya rayonnya.
+     */
+    public function viewRayon(User $user, Rayon $rayon): bool
+    {
+        if ($user->isGlobalOperator()) {
+            return true;
+        }
+
+        return $user->isRayonAdmin() && $user->rayon_id === $rayon->id;
+    }
+
+    /**
      * Determine whether the user can create models.
      */
     public function create(User $user): bool

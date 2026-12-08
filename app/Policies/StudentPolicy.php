@@ -15,19 +15,22 @@ class StudentPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->canManageRayon();
+        // Daftar siswa dapat dibuka semua role yang dikenali; cakupan
+        // rayonnya dibatasi query konteks rayon aktif pada controller.
+        return $user->hasKnownRole();
     }
 
     /**
      * Determine whether the user can view the model.
+     *
+     * Pengelola hanya pada rayon yang boleh diaksesnya (rayon sendiri
+     * untuk admin rayon, rayon aktif untuk operator global); siswa hanya
+     * pada siswa dalam rayon yang melekat pada akunnya, termasuk dirinya
+     * dan teman satu rayonnya.
      */
     public function view(User $user, Student $student): bool
     {
-        if ($user->isStudent()) {
-            return $this->ownStudentId($user) === $student->id;
-        }
-
-        return $this->canAccessRayon($user, $student->rayon_id);
+        return $this->canViewRayonRecord($user, $student->rayon_id);
     }
 
     /**

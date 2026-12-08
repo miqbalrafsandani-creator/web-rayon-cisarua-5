@@ -11,11 +11,6 @@
         'KLN' => 'badge-orange',
         'MPLB' => 'badge-violet',
     ];
-    $executionBadges = [
-        'Sudah Piket' => 'badge-emerald',
-        'Belum Piket' => 'badge-amber',
-        'Izin' => 'badge-sky',
-    ];
     $attendanceBadges = [
         'Hadir' => 'badge-emerald',
         'Izin' => 'badge-sky',
@@ -32,22 +27,20 @@
             <i data-lucide="arrow-left" class="h-4 w-4"></i>
             Kembali ke data siswa
         </a>
-        @if (auth()->user()->isAdmin())
+        @canany(['update', 'delete'], $student)
             <div class="flex items-center gap-2">
-                @if ($student->user)
-                    <form method="POST" action="{{ route('students.resetPassword', $student) }}" onsubmit="return confirm('Buat password sementara baru untuk siswa ini?')">
+                @can('update', $student)
+                    <a href="{{ route('students.edit', $student) }}" class="btn btn-secondary btn-sm">Edit</a>
+                @endcan
+                @can('delete', $student)
+                    <form method="POST" action="{{ route('students.destroy', $student) }}" onsubmit="return confirm('Hapus data siswa ini?')">
                         @csrf
-                        <button class="btn btn-secondary btn-sm">Reset Password</button>
+                        @method('DELETE')
+                        <button class="btn btn-danger-soft btn-sm">Hapus</button>
                     </form>
-                @endif
-                <a href="{{ route('students.edit', $student) }}" class="btn btn-secondary btn-sm">Edit</a>
-                <form method="POST" action="{{ route('students.destroy', $student) }}" onsubmit="return confirm('Hapus data siswa ini?')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn btn-danger-soft btn-sm">Hapus</button>
-                </form>
+                @endcan
             </div>
-        @endif
+        @endcanany
     </div>
 
     <div class="panel panel-pad mt-5">
@@ -57,7 +50,7 @@
                     {{ strtoupper(substr($student->full_name, 0, 1)) }}
                 </span>
                 <div>
-                    <p class="eyebrow">Profil Siswa</p>
+                    <p class="eyebrow">{{ $isOwnProfile ? 'Profil Saya' : 'Profil Siswa' }}</p>
                     <h1 class="mt-1 text-2xl font-semibold tracking-tight text-ink">{{ $student->full_name }}</h1>
                     <p class="mt-0.5 text-sm text-muted">NIS {{ $student->nis }}</p>
                 </div>
@@ -65,57 +58,30 @@
             <span class="badge {{ $majorBadges[$student->major] ?? 'badge-brand' }}">{{ $student->major }}</span>
         </div>
 
+        @php
+            $profileRows = [
+                'Kelas' => $student->class_level,
+                'Rombel' => $student->rombel,
+                'Jurusan' => $student->major,
+                'Rayon' => $student->rayon?->name ?? '-',
+            ];
+
+            // Nomor telepon dan status akun hanya untuk diri sendiri atau
+            // pengelola; teman satu rayon melihat profil tanpa data pribadi itu.
+            if ($canManageStudents || $isOwnProfile) {
+                $account = $student->account ?? $student->user;
+                $profileRows['Telepon'] = $student->phone ?: '-';
+                $profileRows['Status Akun'] = $account ? ($account->isAccountActive() ? 'Aktif' : 'Dinonaktifkan') : 'Belum memiliki akun';
+            }
+        @endphp
         <dl class="mt-6 divide-y divide-line/70 border-t border-line">
-            @foreach (['Kelas' => $student->class_level, 'Rombel' => $student->rombel, 'Jurusan' => $student->major, 'Telepon' => $student->phone ?: '-'] as $label => $value)
+            @foreach ($profileRows as $label => $value)
                 <div class="flex items-center justify-between gap-4 py-3.5">
                     <dt class="text-sm text-muted">{{ $label }}</dt>
                     <dd class="text-sm font-medium text-ink">{{ $value }}</dd>
                 </div>
             @endforeach
         </dl>
-    </div>
-
-    <div class="mt-5 space-y-5">
-        @foreach ([
-            ['title' => 'Piket Rayon', 'duties' => $rayonDuties, 'empty' => 'Belum ada jadwal piket rayon untuk siswa ini.'],
-            ['title' => 'Piket Toilet', 'duties' => $toiletDuties, 'empty' => 'Belum ada jadwal piket toilet untuk siswa ini.'],
-        ] as $section)
-            <div class="panel overflow-hidden">
-                <div class="border-b border-line px-5 py-4">
-                    <h2 class="card-title">{{ $section['title'] }}</h2>
-                    <p class="card-subtitle mt-0.5">Jadwal &amp; pelaksanaan piket minggu ini.</p>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Hari Piket</th>
-                                <th>Tanggal Pelaksanaan</th>
-                                <th>Status Pelaksanaan</th>
-                                <th>Keterangan</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($section['duties'] as $duty)
-                                @php $status = $duty->current_execution?->status ?? 'Belum Piket'; @endphp
-                                <tr>
-                                    <td class="font-medium whitespace-nowrap text-ink">{{ $duty->day }}</td>
-                                    <td class="whitespace-nowrap text-ink">{{ $duty->occurrence_date->translatedFormat('d M Y') }}</td>
-                                    <td>
-                                        <span class="badge {{ $executionBadges[$status] ?? 'badge-neutral' }}">{{ $status }}</span>
-                                    </td>
-                                    <td class="text-ink-soft">{{ $duty->current_execution?->notes ?: ($duty->notes ?: '-') }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="4" class="empty-state"><i data-lucide="calendar-days" class="mx-auto mb-2 block h-6 w-6 text-brand-600"></i><span>{{ $section['empty'] }}</span></td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endforeach
     </div>
 
     <div class="panel mt-5 overflow-hidden">

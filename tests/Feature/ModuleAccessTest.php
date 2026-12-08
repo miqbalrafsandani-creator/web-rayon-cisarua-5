@@ -21,6 +21,14 @@ class ModuleAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        \Carbon\Carbon::setTestNow();
+
+        parent::tearDown();
+    }
+
     private function defaultRayon(): Rayon
     {
         return Rayon::query()->where('code', 'cisarua-5')->firstOrFail();
@@ -122,16 +130,19 @@ class ModuleAccessTest extends TestCase
 
         $this->actingAs($studentUser)
             ->get('/students?search=Dina&class_level=XI&major=TJKT')
-            ->assertRedirect("/students/{$student->id}");
+            ->assertOk()
+            ->assertSee('Dina Lestari Updated');
 
         $this->actingAs($studentUser)
             ->get("/students/{$student->id}")
             ->assertOk()
             ->assertSee('Dina Lestari Updated');
 
+        // Siswa lain pada rayon yang sama dapat dilihat profilnya (read-only).
         $this->actingAs($studentUser)
             ->get("/students/{$otherStudent->id}")
-            ->assertNotFound();
+            ->assertOk()
+            ->assertSee('Siswa Lain');
 
         $this->actingAs($studentUser)
             ->delete("/students/{$student->id}")
@@ -518,7 +529,7 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($studentUser)
             ->getJson('/students/search?q=Andi')
             ->assertOk()
-            ->assertJsonMissing(['full_name' => 'Andi Pratama']);
+            ->assertJsonFragment(['full_name' => 'Andi Pratama']);
     }
 
     public function test_admin_can_crud_events_with_banner_and_student_is_read_only(): void
@@ -1041,6 +1052,12 @@ class ModuleAccessTest extends TestCase
 
     public function test_admin_can_mark_duty_execution_status_by_date_and_history_shows_recap(): void
     {
+        // Waktu tetap pada Rabu agar "kemarin" (Selasa) tidak pernah sama
+        // dengan Senin awal minggu; pada hari Selasa asli keduanya
+        // bertabrakan sehingga upsert menimpa catatan hari kemarin.
+        Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00'));
+        \Carbon\Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00'));
+
         $admin = $this->makeAdmin();
         $studentUser = $this->makeStudent();
 
@@ -1449,7 +1466,7 @@ class ModuleAccessTest extends TestCase
             ->assertDontSee('Rina sudah piket');
     }
 
-    public function test_student_profile_shows_rayon_and_toilet_duty_schedules(): void
+    public function test_student_profile_does_not_show_duty_information(): void
     {
         $studentUser = $this->makeStudent();
 
@@ -1507,19 +1524,21 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($this->makeAdmin())
             ->get('/students')
             ->assertOk()
-            ->assertSee('Manajemen Akun Siswa')
+            ->assertDontSee('Manajemen Akun Siswa')
+            ->assertDontSee('Buat Akun')
             ->assertSee('Aktif');
 
+        // Informasi piket tidak lagi tampil pada profil; tempatnya modul
+        // Piket Rayon/Piket Toilet. Sidebar tetap memuat nama menu piket,
+        // jadi yang diperiksa adalah konten jadwal/statusnya.
         $this->actingAs($studentUser)
             ->get("/students/{$andi->id}")
             ->assertOk()
-            ->assertSee('Profil Siswa')
-            ->assertSee('Piket Rayon')
-            ->assertSee('Piket Toilet')
-            ->assertSee('<span class="badge badge-emerald">Sudah Piket</span>', false)
-            ->assertSee('Sudah disapu')
-            ->assertSee('Rabu')
-            ->assertSee('<span class="badge badge-amber">Belum Piket</span>', false);
+            ->assertSee('Profil Saya')
+            ->assertDontSee('pelaksanaan piket minggu ini')
+            ->assertDontSee('<span class="badge badge-emerald">Sudah Piket</span>', false)
+            ->assertDontSee('<span class="badge badge-amber">Belum Piket</span>', false)
+            ->assertDontSee('Sudah disapu');
     }
 
     public function test_dashboard_shows_today_attendance_and_personal_sections_for_student(): void
@@ -1773,10 +1792,17 @@ class ModuleAccessTest extends TestCase
             'is_active' => false,
         ]);
 
+        // Session yang menunjuk rayon nonaktif kini pulih ke rayon aktif
+        // pertama alih-alih terkunci 403 (perbaikan S-1).
+        $firstActiveId = Rayon::query()->where('is_active', true)->orderBy('id')->value('id');
+
         $this->actingAs($superAdmin)
             ->withSession(['active_rayon_id' => $inactiveRayon->id])
             ->get('/dashboard')
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSessionHas('active_rayon_id', $firstActiveId);
+
+        $this->assertSame($firstActiveId, app(CurrentRayon::class)->id());
     }
 
     public function test_current_rayon_scoped_binding_does_not_leak_between_requests(): void

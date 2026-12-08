@@ -10,6 +10,7 @@ import {
     CalendarPlus,
     Building2,
     Check,
+    ChevronDown,
     CircleAlert,
     ClipboardList,
     Clock,
@@ -42,6 +43,7 @@ import {
     Upload,
     UserCheck,
     UserPlus,
+    UserRound,
     UserX,
     Users,
     X,
@@ -60,6 +62,7 @@ const icons = {
     CalendarPlus,
     Building2,
     Check,
+    ChevronDown,
     CircleAlert,
     ClipboardList,
     Clock,
@@ -92,6 +95,7 @@ const icons = {
     Upload,
     UserCheck,
     UserPlus,
+    UserRound,
     UserX,
     Users,
     X,
@@ -177,10 +181,12 @@ function initStudentPicker(picker) {
 
     let timer = null;
     let controller = null;
+    let activeIndex = -1;
 
     function hideResults() {
         results.classList.add('hidden');
         results.innerHTML = '';
+        activeIndex = -1;
     }
 
     function showMessage(message) {
@@ -201,6 +207,7 @@ function initStudentPicker(picker) {
 
     function render(students) {
         results.innerHTML = '';
+        activeIndex = -1;
 
         if (!students.length) {
             showMessage('Siswa tidak ditemukan.');
@@ -234,7 +241,7 @@ function initStudentPicker(picker) {
     function search() {
         const keyword = searchInput.value.trim();
 
-        if (keyword === '') {
+        if (keyword.length < 2) {
             hideResults();
             return;
         }
@@ -244,6 +251,7 @@ function initStudentPicker(picker) {
         }
 
         controller = new AbortController();
+        showMessage('Mencari siswa...');
 
         fetch(endpoint + '?q=' + encodeURIComponent(keyword), {
             headers: { 'Accept': 'application/json' },
@@ -261,6 +269,29 @@ function initStudentPicker(picker) {
         info.textContent = '';
         clearTimeout(timer);
         timer = setTimeout(search, 250);
+    });
+
+    searchInput.addEventListener('keydown', function (event) {
+        const items = Array.from(results.querySelectorAll('button'));
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (! items.length) {
+                return;
+            }
+
+            event.preventDefault();
+            activeIndex = event.key === 'ArrowDown'
+                ? Math.min(activeIndex + 1, items.length - 1)
+                : Math.max(activeIndex - 1, 0);
+            items.forEach(function (item, itemIndex) {
+                item.classList.toggle('bg-brand-50', itemIndex === activeIndex);
+            });
+        } else if (event.key === 'Enter' && activeIndex >= 0 && items[activeIndex]) {
+            event.preventDefault();
+            items[activeIndex].click();
+        } else if (event.key === 'Escape') {
+            hideResults();
+        }
     });
 
     const form = picker.closest('form');
@@ -611,30 +642,333 @@ function initLiveFilters() {
 }
 
 /**
- * Checkbox pilih semua pada panel Manajemen Akun Siswa.
+ * Penjaga submit ganda: tombol submit dinonaktifkan begitu form mulai
+ * dikirim agar tidak terkirim dua kali. Didaftarkan terakhir agar
+ * handler yang membatalkan submit (mis. picker siswa) dihormati lebih
+ * dulu melalui event.defaultPrevented.
  */
-function initAccountSelectAll() {
-    const selectAll = document.querySelector('[data-account-select-all]');
+function initSubmitGuards() {
+    document.querySelectorAll('form').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (event.defaultPrevented) {
+                return;
+            }
 
-    if (! selectAll) {
-        return;
-    }
-
-    selectAll.addEventListener('change', () => {
-        document.querySelectorAll('[data-account-checkbox]').forEach((checkbox) => {
-            checkbox.checked = selectAll.checked;
+            form.querySelectorAll('button[type="submit"], button:not([type])').forEach((button) => {
+                button.disabled = true;
+            });
         });
     });
 }
 
+/**
+ * Efek HighlightButton pada semua tombol .btn yang sudah ada (landing,
+ * login, dan seluruh halaman dashboard): glow blur mengikuti kursor saat
+ * hover, border menyala, dan ripple menyebar dari titik klik — sama seperti
+ * komponen React di resources/js/components/ui/highlight-button.tsx.
+ * Markup tidak diubah bentuknya selain membungkus isi tombol ke dalam
+ * span label; perilaku link/form tombol tidak disentuh.
+ */
+function initHighlightButtons() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    document.querySelectorAll('.btn').forEach((button) => {
+        if (button.dataset.highlightButton) {
+            return;
+        }
+
+        button.dataset.highlightButton = 'true';
+
+        const label = document.createElement('span');
+        label.className = 'highlight-button-label';
+
+        while (button.firstChild) {
+            label.append(button.firstChild);
+        }
+
+        const glow = document.createElement('div');
+        glow.className = 'highlight-button-glow';
+        glow.setAttribute('aria-hidden', 'true');
+
+        const overlay = document.createElement('div');
+        overlay.className = 'highlight-button-overlay';
+        overlay.setAttribute('aria-hidden', 'true');
+
+        const ripple = document.createElement('div');
+        ripple.className = 'highlight-button-ripple';
+        ripple.setAttribute('aria-hidden', 'true');
+
+        button.append(label, glow, overlay, ripple);
+
+        let isClicked = false;
+
+        function positionFromEvent(event) {
+            const rect = button.getBoundingClientRect();
+            return {
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top,
+            };
+        }
+
+        button.addEventListener('mousemove', (event) => {
+            if (isClicked) {
+                return;
+            }
+
+            const position = positionFromEvent(event);
+            glow.style.left = position.x + 'px';
+            glow.style.top = position.y + 'px';
+        });
+
+        button.addEventListener('mouseenter', () => {
+            button.classList.add('is-highlight-hovering');
+        });
+
+        button.addEventListener('mouseleave', () => {
+            button.classList.remove('is-highlight-hovering');
+            ripple.classList.remove('is-active');
+            isClicked = false;
+        });
+
+        button.addEventListener('click', (event) => {
+            const position = positionFromEvent(event);
+            ripple.style.left = position.x + 'px';
+            ripple.style.top = position.y + 'px';
+            ripple.classList.remove('is-active');
+            void ripple.offsetWidth;
+            ripple.classList.add('is-active');
+            isClicked = true;
+        });
+    });
+}
+
+/**
+ * Pencarian siswa pada form Tambah Akun Pengguna (role Akun Siswa):
+ * mengetik nama/NIS menampilkan hasil dari server, memilih hasil mengisi
+ * identitas siswa terpilih yang diambil dari database. Field identitas
+ * manual (nama/NIS/rayon) hanya tampil untuk role pengelola.
+ */
+function initStudentAccountPicker() {
+    const roleSelect = document.getElementById('new-user-role');
+    const picker = document.getElementById('student-picker-fields');
+    const searchInput = document.getElementById('student-search');
+
+    if (! picker || ! searchInput) {
+        return;
+    }
+
+    const results = document.getElementById('student-search-results');
+    const status = document.getElementById('student-search-status');
+    const selectedBox = document.getElementById('selected-student');
+    const selectedName = document.getElementById('selected-student-name');
+    const selectedDetail = document.getElementById('selected-student-detail');
+    const clearButton = document.getElementById('clear-student-selection');
+    const studentIdInput = document.getElementById('student-id-input');
+    const endpoint = searchInput.dataset.endpoint;
+    const manualFields = document.querySelectorAll('[data-manual-identity]');
+
+    let debounceTimer = null;
+    let controller = null;
+    let activeIndex = -1;
+    let currentItems = [];
+
+    function syncMode() {
+        // Tanpa dropdown role (halaman rayon), mode siswa selalu aktif
+        // dan visibilitasnya diatur toggle form tersendiri.
+        if (! roleSelect) {
+            return;
+        }
+
+        const isStudent = roleSelect.value === 'student';
+        picker.classList.toggle('hidden', ! isStudent);
+        manualFields.forEach((field) => {
+            field.classList.toggle('hidden', isStudent);
+            field.querySelectorAll('input, select').forEach((input) => {
+                input.disabled = isStudent;
+            });
+        });
+    }
+
+    function hideResults() {
+        results.classList.add('hidden');
+        results.innerHTML = '';
+        currentItems = [];
+        activeIndex = -1;
+    }
+
+    function selectStudent(student) {
+        studentIdInput.value = student.id;
+        selectedName.textContent = student.full_name;
+        selectedDetail.textContent =
+            'NIS ' + student.nis
+            + ' • Kelas ' + student.class_level
+            + ' • ' + student.major + ' ' + student.rombel
+            + ' • ' + (student.rayon_name ?? '-');
+        searchInput.value = student.full_name;
+        selectedBox.classList.remove('hidden');
+        selectedBox.classList.add('flex');
+        status.textContent = 'Identitas siswa diambil dari data yang dipilih.';
+        hideResults();
+    }
+
+    function clearSelection() {
+        studentIdInput.value = '';
+        searchInput.value = '';
+        selectedBox.classList.add('hidden');
+        selectedBox.classList.remove('flex');
+        status.textContent = 'Ketik minimal 2 karakter untuk mencari siswa.';
+        hideResults();
+        searchInput.focus();
+    }
+
+    function renderStudents(students) {
+        results.innerHTML = '';
+        currentItems = students;
+
+        if (! students.length) {
+            const message = document.createElement('p');
+            message.className = 'px-3.5 py-2.5 text-sm text-muted';
+            message.textContent = 'Siswa tidak ditemukan.';
+            results.append(message);
+            results.classList.remove('hidden');
+            status.textContent = 'Tidak ada siswa yang cocok dengan pencarian.';
+            return;
+        }
+
+        status.textContent = students.length + ' siswa ditemukan. Pilih salah satu.';
+        activeIndex = -1;
+
+        students.forEach((student) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.studentResult = student.id;
+            button.className = 'block w-full px-3.5 py-2.5 text-left transition hover:bg-brand-50';
+            button.disabled = student.has_account;
+
+            const name = document.createElement('span');
+            name.className = 'font-medium text-ink';
+            name.textContent = student.full_name;
+
+            const detail = document.createElement('span');
+            detail.className = 'block text-xs text-muted';
+            detail.textContent =
+                'NIS ' + student.nis
+                + ' • Kelas ' + student.class_level
+                + ' • ' + student.major + ' ' + student.rombel
+                + ' • ' + (student.rayon_name ?? '-')
+                + (student.has_account ? ' • Sudah memiliki akun' : '');
+
+            button.append(name, detail);
+            button.addEventListener('click', () => selectStudent(student));
+            results.append(button);
+        });
+
+        results.classList.remove('hidden');
+    }
+
+    function search() {
+        const keyword = searchInput.value.trim();
+
+        if (! endpoint || keyword.length < 2) {
+            hideResults();
+            status.textContent = keyword === ''
+                ? 'Ketik nama atau NIS siswa untuk mencari.'
+                : 'Ketik minimal 2 karakter untuk mencari siswa.';
+            return;
+        }
+
+        if (controller) {
+            controller.abort();
+        }
+
+        controller = new AbortController();
+        status.textContent = 'Mencari siswa...';
+
+        fetch(endpoint + (endpoint.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(keyword), {
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal,
+        })
+            .then(function (response) {
+                return response.json();
+            })
+            .then(renderStudents)
+            .catch(function () {});
+    }
+
+    searchInput.addEventListener('input', () => {
+        selectedBox.classList.add('hidden');
+        selectedBox.classList.remove('flex');
+        studentIdInput.value = '';
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(search, 250);
+    });
+
+    searchInput.addEventListener('keydown', (event) => {
+        const items = Array.from(results.querySelectorAll('[data-student-result]:not([disabled])'));
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            if (! items.length) {
+                return;
+            }
+
+            event.preventDefault();
+            activeIndex = event.key === 'ArrowDown'
+                ? Math.min(activeIndex + 1, items.length - 1)
+                : Math.max(activeIndex - 1, 0);
+            items.forEach((item, itemIndex) => {
+                item.classList.toggle('bg-brand-50', itemIndex === activeIndex);
+            });
+        } else if (event.key === 'Enter' && activeIndex >= 0 && items[activeIndex]) {
+            event.preventDefault();
+            items[activeIndex].click();
+        } else if (event.key === 'Escape') {
+            hideResults();
+        }
+    });
+
+    searchInput.addEventListener('blur', () => {
+        setTimeout(hideResults, 150);
+    });
+
+    clearButton.addEventListener('click', clearSelection);
+
+    if (roleSelect) {
+        roleSelect.addEventListener('change', syncMode);
+        syncMode();
+    }
+}
+
+/**
+ * Tombol Tambah Akun Siswa pada halaman rayon membuka/menutup form
+ * pembuatan akun siswa inline tanpa berpindah halaman.
+ */
+function initRayonStudentAccountToggle() {
+    const button = document.getElementById('toggle-add-student-account');
+    const form = document.getElementById('add-student-account-form');
+
+    if (! button || ! form) {
+        return;
+    }
+
+    button.addEventListener('click', () => {
+        const isHidden = form.classList.toggle('hidden');
+        button.setAttribute('aria-expanded', String(! isHidden));
+    });
+}
+
 function initInteractiveComponents() {
+    initStudentAccountPicker();
+    initRayonStudentAccountToggle();
+    initHighlightButtons();
     initBulkAttendance();
-    initAccountSelectAll();
     initLiveFilters();
     document.querySelectorAll('[data-student-autocomplete]').forEach(initStudentAutocomplete);
     initRombelBuilder();
     initUploadCancellers();
     document.querySelectorAll('[data-student-picker]').forEach(initStudentPicker);
+    initSubmitGuards();
 }
 
 if (document.readyState === 'loading') {

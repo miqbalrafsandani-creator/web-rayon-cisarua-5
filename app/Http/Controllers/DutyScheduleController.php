@@ -101,13 +101,15 @@ class DutyScheduleController extends Controller
         $weekday = $selectedDate->locale('id')->dayName;
 
         $rayonId = $this->currentRayon()->id;
-        $personalId = $request->user()->canManageRayon() ? null : ($request->user()->student?->id ?? $request->user()->siswa_id ?? -1);
 
+        // Halaman utama piket menampilkan roster satu rayon untuk semua
+        // role; siswa bersifat read-only karena seluruh endpoint mutasi
+        // piket berada di grup middleware admin. Pembatasan per siswa
+        // hanya berlaku di halaman riwayat (history()).
         $studentDuties = DutySchedule::query()
             ->forRayon($rayonId)
             ->where('type', $type)
             ->whereNull('file_path')
-            ->when($personalId !== null, fn ($query) => $query->where('student_id', $personalId))
             ->when($showAllDays, function ($query) use ($weekStart, $weekEnd, $weekdays) {
                 $query->where(function ($query) use ($weekStart, $weekEnd, $weekdays) {
                     $query->where(fn ($query) => $query->whereDate('duty_date', '>=', $weekStart)->whereDate('duty_date', '<=', $weekEnd))
@@ -158,7 +160,7 @@ class DutyScheduleController extends Controller
             'selectedDay' => $selectedDay,
             'weekStart' => $weekStart,
             'weekEnd' => $weekEnd,
-            'dutyRecap' => $this->dutyRecap($type, $selectedDate, $personalId, $rayonId),
+            'dutyRecap' => $this->dutyRecap($type, $selectedDate, null, $rayonId),
         ]);
     }
 

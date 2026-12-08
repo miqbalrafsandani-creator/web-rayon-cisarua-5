@@ -118,6 +118,8 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        $this->call(RayonGroupSeeder::class);
+
         Event::updateOrCreate(
             ['title' => 'Kerja Bakti Rayon Cisarua 5'],
             [

@@ -30,9 +30,6 @@ Route::middleware(['auth', 'mustChangePassword', 'superAdmin'])->group(function 
 
 Route::middleware(['auth', 'mustChangePassword', 'globalOperator'])->group(function () {
     Route::post('/rayon/switch', RayonSwitchController::class)->name('rayon.switch');
-    Route::resource('users', UserController::class)->only(['index', 'store', 'update']);
-    Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.resetPassword');
-    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggleStatus');
 });
 
 Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
@@ -40,6 +37,7 @@ Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(functio
     Route::get('/kehadiran-siswa', [StudentAttendanceController::class, 'index'])->name('attendances.index');
     Route::get('/password', [AuthController::class, 'editPassword'])->name('password.edit');
     Route::put('/password', [AuthController::class, 'updatePassword'])->name('password.update');
+    Route::get('/profil-saya', [StudentController::class, 'profile'])->name('profile.show');
 
     Route::get('/students/search', [StudentController::class, 'search'])->name('students.search');
     Route::resource('students', StudentController::class)->only(['index']);
@@ -57,6 +55,16 @@ Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(functio
 });
 
 Route::middleware(['auth', 'admin', 'mustChangePassword', 'resolveRayon'])->group(function () {
+    Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::get('/users/student-search', [UserController::class, 'studentSearch'])->name('users.studentSearch');
+    Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/users/kelompok/{rayonGroup}', [UserController::class, 'group'])->name('users.group');
+    Route::get('/users/rayon/{rayon}', [UserController::class, 'rayon'])->name('users.rayon');
+    Route::post('/users/rayon/{rayon}/students', [UserController::class, 'storeRayonStudentAccount'])->name('users.rayon.storeStudent');
+    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
+    Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.resetPassword');
+    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggleStatus');
+
     Route::post('/students/{student}/reset-password', [StudentController::class, 'resetPassword'])->name('students.resetPassword');
     Route::post('/students/{student}/account', [StudentController::class, 'storeAccount'])->name('students.accounts.store');
     Route::post('/students/{student}/account/toggle-status', [StudentController::class, 'toggleAccountStatus'])->name('students.accounts.toggle');

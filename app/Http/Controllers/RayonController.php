@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Rayon;
+use App\Models\RayonGroup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,13 +17,26 @@ class RayonController extends Controller
     {
         abort_unless($request->user()->can('viewAny', Rayon::class), 403);
 
-        $rayons = Rayon::query()
-            ->withCount(['students', 'users'])
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+        $groups = RayonGroup::query()
+            ->whereHas('rayons')
+            ->with(['rayons' => function ($query) {
+                $query->withCount(['students', 'users'])
+                    ->orderByRaw('LENGTH(name) ASC, name ASC');
+            }])
+            ->orderByRaw('LENGTH(name) ASC, name ASC')
+            ->get();
 
-        return view('rayons.index', compact('rayons'));
+        $ungroupedRayons = Rayon::query()
+            ->whereNull('rayon_group_id')
+            ->withCount(['students', 'users'])
+            ->orderByRaw('LENGTH(name) ASC, name ASC')
+            ->get();
+
+        $rayonGroupOptions = RayonGroup::query()
+            ->orderByRaw('LENGTH(name) ASC, name ASC')
+            ->get(['id', 'name']);
+
+        return view('rayons.index', compact('groups', 'ungroupedRayons', 'rayonGroupOptions'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -33,6 +47,7 @@ class RayonController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:255', Rule::unique('rayons', 'code'), 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'description' => ['nullable', 'string', 'max:255'],
+            'rayon_group_id' => ['nullable', 'integer', Rule::exists('rayon_groups', 'id')],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -50,6 +65,7 @@ class RayonController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:255'],
+            'rayon_group_id' => ['nullable', 'integer', Rule::exists('rayon_groups', 'id')],
             'is_active' => ['nullable', 'boolean'],
         ]);
 

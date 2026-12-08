@@ -40,7 +40,9 @@ class ResolveRayonMiddleware
             abort(403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
         }
 
-        if ($user->isGlobalOperator() && ($selectedRayonId === null || $selectedRayonId === '')) {
+        // Perbarui session bila pilihan semula kosong atau hasil fallback
+        // berbeda dari pilihan, agar konteks tidak valid tidak terus dipakai.
+        if ($user->isGlobalOperator() && (int) $selectedRayonId !== $rayon->id) {
             $request->session()->put('active_rayon_id', $rayon->id);
         }
 

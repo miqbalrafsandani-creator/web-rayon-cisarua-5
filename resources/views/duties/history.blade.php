@@ -47,18 +47,18 @@
 <div class="panel panel-pad mt-6">
     <h3 class="card-title">Rekap Pelaksanaan Piket</h3>
     <p class="card-subtitle mt-0.5">Ringkasan minggu {{ $recapWeekStart->translatedFormat('d M Y') }} - {{ $recapWeekEnd->translatedFormat('d M Y') }}</p>
-    <div class="mt-4 grid grid-cols-3 gap-3">
-        <div class="rounded-xl border border-line border-t-4 border-t-emerald-500 bg-paper p-4">
+    <div class="mt-5 grid grid-cols-3 gap-x-4 gap-y-5 border-t border-line pt-5">
+        <div>
             <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Sudah Piket</p>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $recap['Sudah Piket'] ?? 0 }}</p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $recap['Sudah Piket'] ?? 0 }}</p>
         </div>
-        <div class="rounded-xl border border-line border-t-4 border-t-amber-500 bg-paper p-4">
+        <div>
             <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Belum Piket</p>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $recap['Belum Piket'] ?? 0 }}</p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $recap['Belum Piket'] ?? 0 }}</p>
         </div>
-        <div class="rounded-xl border border-line border-t-4 border-t-sky-500 bg-paper p-4">
+        <div>
             <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Izin</p>
-            <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $recap['Izin'] ?? 0 }}</p>
+            <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $recap['Izin'] ?? 0 }}</p>
         </div>
     </div>
 </div>

@@ -21,14 +21,14 @@
         'Libur' => 'badge-neutral',
     ];
     $attendanceCardStyles = [
-        'Hadir' => ['border' => 'border-t-emerald-500', 'icon' => 'user-check', 'dot' => 'bg-emerald-500'],
-        'Izin' => ['border' => 'border-t-sky-500', 'icon' => 'mail', 'dot' => 'bg-sky-500'],
-        'Sakit' => ['border' => 'border-t-rose-500', 'icon' => 'thermometer', 'dot' => 'bg-rose-500'],
-        'PKL' => ['border' => 'border-t-violet-500', 'icon' => 'briefcase', 'dot' => 'bg-violet-500'],
-        'Dispensasi' => ['border' => 'border-t-amber-500', 'icon' => 'clock', 'dot' => 'bg-amber-500'],
-        'Alfa' => ['border' => 'border-t-red-800', 'icon' => 'user-x', 'dot' => 'bg-red-800'],
-        'Libur' => ['border' => 'border-t-stone-400', 'icon' => 'sun', 'dot' => 'bg-stone-400'],
-        'Belum Diisi' => ['border' => 'border-t-stone-400', 'icon' => 'clipboard-list', 'dot' => 'bg-stone-400'],
+        'Hadir' => ['icon' => 'user-check', 'dot' => 'bg-emerald-500'],
+        'Izin' => ['icon' => 'mail', 'dot' => 'bg-sky-500'],
+        'Sakit' => ['icon' => 'thermometer', 'dot' => 'bg-rose-500'],
+        'PKL' => ['icon' => 'briefcase', 'dot' => 'bg-violet-500'],
+        'Dispensasi' => ['icon' => 'clock', 'dot' => 'bg-amber-500'],
+        'Alfa' => ['icon' => 'user-x', 'dot' => 'bg-red-800'],
+        'Libur' => ['icon' => 'sun', 'dot' => 'bg-stone-400'],
+        'Belum Diisi' => ['icon' => 'clipboard-list', 'dot' => 'bg-stone-400'],
     ];
     $recapStats = [];
     foreach (['Hadir', 'Izin', 'Sakit', 'PKL', 'Dispensasi', 'Alfa', 'Belum Diisi'] as $category) {
@@ -56,14 +56,14 @@
                 <p class="card-subtitle mt-0.5">Ringkasan untuk {{ $attendanceDate->translatedFormat('l, d F Y') }}</p>
             </div>
         </div>
-        <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        <div class="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-line pt-5 md:grid-cols-4 xl:grid-cols-7">
             @foreach ($recapStats as $stat)
-                <div class="rounded-xl border border-line border-t-4 {{ $stat['border'] }} bg-paper p-4">
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{{ $stat['label'] }}</p>
-                        <i data-lucide="{{ $stat['icon'] }}" class="h-4 w-4 shrink-0 text-muted"></i>
-                    </div>
-                    <p class="mt-2 text-[26px] leading-none font-semibold tracking-tight text-ink">{{ $stat['value'] }}</p>
+                <div>
+                    <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
+                        <i data-lucide="{{ $stat['icon'] }}" class="h-3.5 w-3.5 shrink-0"></i>
+                        {{ $stat['label'] }}
+                    </p>
+                    <p class="mt-1.5 text-[26px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $stat['value'] }}</p>
                 </div>
             @endforeach
         </div>
@@ -83,15 +83,15 @@
 
         <div class="mt-5 grid gap-6 lg:grid-cols-5">
             <div class="lg:col-span-2">
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="rounded-xl border border-line bg-paper p-4">
+                <div class="grid grid-cols-2 gap-3 border-t border-line pt-4">
+                    <div>
                         <p class="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
                             <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true"></span>
                             Total Hadir
                         </p>
                         <p class="mt-2 text-[28px] leading-none font-semibold tracking-tight text-ink tabular-nums">{{ $weeklyPresentTotal }}</p>
                     </div>
-                    <div class="rounded-xl border border-line bg-paper p-4">
+                    <div>
                         <p class="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
                             <span class="h-2 w-2 shrink-0 rounded-full bg-stone-500" aria-hidden="true"></span>
                             Total Ketidakhadiran

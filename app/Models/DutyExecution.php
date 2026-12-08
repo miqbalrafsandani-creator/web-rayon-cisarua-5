@@ -37,7 +37,7 @@ class DutyExecution extends Model
 
     public function scopeForWeek(Builder $query, Carbon $date): Builder
     {
-        return $query->where('week_start', $date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
+        return $query->whereDate('week_start', $date->copy()->startOfWeek(Carbon::MONDAY)->toDateString());
     }
 
     public function scopeForRayon(Builder $query, int|Rayon $rayon): Builder

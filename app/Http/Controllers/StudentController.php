@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DutySchedule;
 use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\User;
@@ -11,7 +10,6 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -34,23 +32,17 @@ class StudentController extends Controller
      */
     private const NIS_TAKEN_MESSAGE = 'NIS sudah digunakan, mohon untuk mengisi NIS berbeda!';
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request): View
     {
-        if (! $request->user()->canManageRayon()) {
-            $own = $request->user()->student ?? $request->user()->siswa;
-
-            if ($own) {
-                return redirect()->route('students.show', $own);
-            }
-
-            abort(403);
-        }
+        // Semua role boleh membuka daftar; cakupan datanya selalu rayon
+        // konteks aktif dari server (CurrentRayon), bukan input pengguna.
+        abort_unless($request->user()->can('viewAny', Student::class), 403);
 
         $rayonId = $this->currentRayon()->id;
 
         $students = Student::query()
             ->forRayon($rayonId)
-            ->with('user')
+            ->with(['user', 'account'])
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->string('search')->toString();
                 $query->where(function ($query) use ($search) {
@@ -67,17 +59,7 @@ class StudentController extends Controller
 
         $rombels = Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel');
 
-        $unaccountedStudents = Student::query()
-            ->forRayon($rayonId)
-            ->whereNull('user_id')
-            ->whereDoesntHave('account')
-            ->when($request->filled('acc_class_level'), fn ($query) => $query->where('class_level', $request->string('acc_class_level')->toString()))
-            ->when($request->filled('acc_major'), fn ($query) => $query->where('major', $request->string('acc_major')->toString()))
-            ->when($request->filled('acc_rombel'), fn ($query) => $query->where('rombel', $request->string('acc_rombel')->toString()))
-            ->orderBy('full_name')
-            ->get();
-
-        return view('students.index', compact('students', 'rombels', 'unaccountedStudents'));
+        return view('students.index', compact('students', 'rombels'));
     }
 
     public function create(): View
@@ -94,7 +76,6 @@ class StudentController extends Controller
 
         $students = Student::query()
             ->forRayon($this->currentRayon()->id)
-            ->when(! $request->user()->canManageRayon(), fn ($query) => $query->whereKey($request->user()->student?->id ?? $request->user()->siswa_id ?? -1))
             ->when($keyword !== '', function ($query) use ($keyword) {
                 $query->where(function ($query) use ($keyword) {
                     $query->where('full_name', 'like', "%{$keyword}%")
@@ -123,56 +104,33 @@ class StudentController extends Controller
         return to_route('students.index')->with('success', 'Data siswa berhasil ditambahkan.');
     }
 
-    public function show(Student $student): View
+    public function show(Request $request, Student $student): View
     {
-        abort_unless(auth()->user()->can('view', $student), 404);
+        return $this->showProfile($request, $student);
+    }
 
-        $rayonId = $this->currentRayon()->id;
+    /**
+     * Profil Saya: identitas siswa selalu diambil dari relasi akun yang
+     * sedang login (student melalui user_id, atau siswa melalui siswa_id),
+     * tidak pernah dari parameter URL.
+     */
+    public function profile(Request $request): View
+    {
+        $own = $request->user()->student ?? $request->user()->siswa;
 
-        $weekdayOrder = [
-            'Senin' => 0,
-            'Selasa' => 1,
-            'Rabu' => 2,
-            'Kamis' => 3,
-            'Jumat' => 4,
-        ];
+        abort_unless($own, 404);
 
-        $prepareDuties = function ($duties) use ($weekdayOrder) {
-            foreach ($duties as $duty) {
-                $occurrenceDate = $duty->duty_date
-                    ?? Carbon::today()->locale('id')->startOfWeek(Carbon::MONDAY)->addDays($weekdayOrder[$duty->day] ?? 0);
+        return $this->showProfile($request, $own);
+    }
 
-                $duty->setAttribute('occurrence_date', $occurrenceDate);
-                $duty->setAttribute('current_execution', $duty->executions->first(
-                    fn ($execution) => $execution->execution_date->format('Y-m-d') === $occurrenceDate->format('Y-m-d'),
-                ));
-            }
+    private function showProfile(Request $request, Student $student): View
+    {
+        abort_unless($request->user()->can('view', $student), 404);
 
-            return $duties->sortBy(fn ($duty) => $weekdayOrder[$duty->day] ?? 99)->values();
-        };
+        $student->loadMissing(['rayon', 'user', 'account']);
 
-        $rayonDuties = $prepareDuties(
-            DutySchedule::query()
-                ->forRayon($rayonId)
-                ->where('type', 'rayon')
-                ->whereNull('file_path')
-                ->where(fn ($query) => $query->where('student_id', $student->id)->orWhere('members', 'like', "%{$student->full_name}%"))
-                ->with('executions')
-                ->orderBy('id')
-                ->get(),
-        );
-
-        $toiletDuties = $prepareDuties(
-            DutySchedule::query()
-                ->forRayon($rayonId)
-                ->where('type', 'toilet')
-                ->whereNull('file_path')
-                ->where(fn ($query) => $query->where('student_id', $student->id)->orWhere('members', 'like', "%{$student->full_name}%"))
-                ->with('executions')
-                ->orderBy('id')
-                ->get(),
-        );
-
+        // Informasi piket sengaja tidak dimuat di sini: jadwal dan status
+        // pelaksanaan hanya tampil pada modul Piket Rayon/Piket Toilet.
         $attendanceRecap = $student->attendances()
             ->select('category')
             ->selectRaw('COUNT(*) as total')
@@ -190,7 +148,11 @@ class StudentController extends Controller
             ->limit(10)
             ->get();
 
-        return view('students.show', compact('student', 'rayonDuties', 'toiletDuties', 'attendanceRecap', 'attendanceTotal', 'attendancePercent', 'recentAttendances'));
+        $ownStudentId = $request->user()->student?->id ?? $request->user()->siswa_id;
+        $isOwnProfile = $ownStudentId !== null && $ownStudentId === $student->id;
+        $canManageStudents = $request->user()->canManageRayon();
+
+        return view('students.show', compact('student', 'attendanceRecap', 'attendanceTotal', 'attendancePercent', 'recentAttendances', 'isOwnProfile', 'canManageStudents'));
     }
 
     public function edit(Student $student): View
@@ -231,6 +193,9 @@ class StudentController extends Controller
      */
     private function rules(Request $request, ?Student $student = null): array
     {
+        $linkedAccountId = $student?->account?->id ?? $student?->user_id;
+        $hasLinkedAccount = $linkedAccountId !== null;
+
         return [
             'nis' => ['required', 'string', 'max:50', Rule::unique('students', 'nis')->ignore($student?->id)],
             'full_name' => ['required', 'string', 'max:255'],
@@ -238,8 +203,14 @@ class StudentController extends Controller
             'major' => ['required', Rule::in(self::MAJORS)],
             'rombel' => ['required', 'string', 'max:50', $this->rombelRule($request)],
             'phone' => ['nullable', 'string', 'max:30'],
-            'account_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($student?->user_id)],
-            'account_password' => ['nullable', 'required_with:account_email', 'string', 'min:8'],
+            'account_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($linkedAccountId)],
+            // Password hanya wajib saat membuat akun baru. Pada update
+            // siswa yang sudah memiliki akun, password kosong berarti
+            // password lama dipertahankan (createStudentAccount tidak
+            // menyentuh akun yang sudah ada).
+            'account_password' => $hasLinkedAccount
+                ? ['nullable', 'string', 'min:8']
+                : ['nullable', 'required_with:account_email', 'string', 'min:8'],
         ];
     }
 

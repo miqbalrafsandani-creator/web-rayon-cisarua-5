@@ -29,26 +29,27 @@ class CurrentRayon
      *
      * Operator global (Super Admin dan Admin Pusat) mengikuti pilihan
      * rayon pada session; bila belum ada pilihan, dipakai rayon aktif
-     * pertama. Pilihan session yang tidak valid atau nonaktif
-     * menghasilkan null agar middleware menolaknya. Admin rayon dan
-     * siswa mengikuti rayon yang ditetapkan pada akun atau data
-     * siswanya; akun tanpa rayon menghasilkan null.
+     * pertama. Bila pilihan session tidak valid atau mengarah ke rayon
+     * nonaktif, operator global jatuh ke rayon aktif pertama yang sama
+     * agar tidak terkunci — fallback tidak pernah memilih rayon
+     * nonaktif, dan hanya menghasilkan null bila tidak ada rayon aktif
+     * sama sekali. Admin rayon dan siswa mengikuti rayon yang ditetapkan
+     * pada akun atau data siswanya; akun tanpa rayon (atau rayonnya
+     * nonaktif) menghasilkan null.
      */
     public function resolveFor(User $user, mixed $selectedRayonId = null): ?Rayon
     {
         if ($user->isGlobalOperator()) {
-            if ($selectedRayonId !== null && $selectedRayonId !== '') {
-                if (! is_numeric($selectedRayonId)) {
-                    return null;
-                }
+            $selected = null;
 
-                return Rayon::query()
+            if ($selectedRayonId !== null && $selectedRayonId !== '' && is_numeric($selectedRayonId)) {
+                $selected = Rayon::query()
                     ->whereKey((int) $selectedRayonId)
                     ->where('is_active', true)
                     ->first();
             }
 
-            return Rayon::query()
+            return $selected ?? Rayon::query()
                 ->where('is_active', true)
                 ->orderBy('id')
                 ->first();

@@ -33,7 +33,7 @@
 
 <div class="mt-5 grid gap-4 md:grid-cols-2">
     @forelse ($duties as $duty)
-        <article class="panel panel-pad border-t-4 {{ $duty->type === 'toilet' ? 'border-t-cyan-500' : 'border-t-brand-600' }}">
+        <article class="panel panel-pad">
             <div class="flex items-start justify-between gap-3">
                 <h2 class="card-title capitalize">Piket {{ $duty->type }}</h2>
                 <span class="badge badge-neutral shrink-0">{{ $duty->day }}</span>

@@ -67,10 +67,12 @@
                         </div>
                     </div>
                     <div class="flex shrink-0 items-center gap-4 text-sm font-medium">
-                        <a class="link-primary inline-flex items-center gap-1.5" href="{{ route('schedules.download', $schedule) }}">
-                            <i data-lucide="download" class="h-4 w-4"></i>
-                            Unduh
-                        </a>
+                        @if ($schedule->file_path)
+                            <a class="link-primary inline-flex items-center gap-1.5" href="{{ route('schedules.download', $schedule) }}">
+                                <i data-lucide="download" class="h-4 w-4"></i>
+                                Unduh
+                            </a>
+                        @endif
                         @if (auth()->user()->isAdmin())
                             <a class="link-action" href="{{ route('schedules.edit', $schedule) }}">Edit</a>
                             <form class="inline" method="POST" action="{{ route('schedules.destroy', $schedule) }}" onsubmit="return confirm('Hapus jadwal ini?')">

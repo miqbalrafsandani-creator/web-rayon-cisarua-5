@@ -21,6 +21,16 @@
             <input id="code" name="code" value="{{ old('code') }}" required class="field" placeholder="contoh: cisarua-6">
             @error('code') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
         </div>
+        <div>
+            <label class="field-label" for="rayon_group_id">Kelompok Rayon <span class="text-muted">(opsional)</span></label>
+            <select id="rayon_group_id" name="rayon_group_id" class="field">
+                <option value="">Tanpa kelompok</option>
+                @foreach ($rayonGroupOptions as $option)
+                    <option value="{{ $option->id }}" @selected((string) old('rayon_group_id') === (string) $option->id)>{{ $option->name }}</option>
+                @endforeach
+            </select>
+            @error('rayon_group_id') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+        </div>
         <div class="md:col-span-2">
             <label class="field-label" for="description">Keterangan</label>
             <textarea id="description" name="description" rows="2" class="field" placeholder="Keterangan rayon (opsional)">{{ old('description') }}</textarea>
@@ -37,76 +47,51 @@
     </div>
 </form>
 
-<div class="panel mt-5 overflow-hidden">
-    <div class="overflow-x-auto">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Nama</th>
-                    <th>Kode</th>
-                    <th>Keterangan</th>
-                    <th>Siswa</th>
-                    <th>Pengguna</th>
-                    <th>Status</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rayons as $rayon)
-                    <tr>
-                        <td class="font-medium text-ink">{{ $rayon->name }}</td>
-                        <td class="text-ink">{{ $rayon->code }}</td>
-                        <td class="text-ink-soft">{{ $rayon->description ?: '-' }}</td>
-                        <td class="text-ink">{{ $rayon->students_count }}</td>
-                        <td class="text-ink">{{ $rayon->users_count }}</td>
-                        <td>
-                            <span class="badge {{ $rayon->is_active ? 'badge-emerald' : 'badge-neutral' }}">{{ $rayon->is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                        </td>
-                        <td>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <details>
-                                    <summary class="btn btn-secondary btn-sm cursor-pointer">Edit</summary>
-                                    <form method="POST" action="{{ route('rayons.update', $rayon) }}" class="mt-3 grid min-w-56 gap-3">
-                                        @csrf
-                                        @method('PUT')
-                                        <div>
-                                            <label class="field-label">Nama Rayon</label>
-                                            <input name="name" value="{{ $rayon->name }}" required class="field">
-                                        </div>
-                                        <div>
-                                            <span class="field-label">Kode Rayon</span>
-                                            <p class="text-sm text-muted">{{ $rayon->code }} <span class="text-xs">(tidak dapat diubah)</span></p>
-                                        </div>
-                                        <div>
-                                            <label class="field-label">Keterangan</label>
-                                            <textarea name="description" rows="2" class="field">{{ $rayon->description }}</textarea>
-                                        </div>
-                                        <label class="flex items-center gap-2 text-sm text-ink-soft">
-                                            <input type="hidden" name="is_active" value="0">
-                                            <input type="checkbox" name="is_active" value="1" class="h-4 w-4 rounded border-line accent-brand-700" @checked($rayon->is_active)>
-                                            Rayon aktif
-                                        </label>
-                                        <button type="submit" class="btn btn-primary btn-sm">Simpan Perubahan</button>
-                                    </form>
-                                </details>
-                                <form method="POST" action="{{ route('rayons.destroy', $rayon) }}" onsubmit="return confirm('Hapus rayon ini? Rayon yang masih memiliki data terkait tidak dapat dihapus.')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger-soft btn-sm">Hapus</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
+@foreach ($groups as $group)
+    <section class="mt-5 overflow-hidden rounded-xl border border-line bg-white shadow-panel">
+        <details class="rayon-group">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 focus-visible:ring-2 focus-visible:ring-brand-600/30 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <span class="flex flex-wrap items-baseline gap-x-2">
+                    <span class="text-base font-bold tracking-tight text-ink">{{ $group->name }}</span>
+                    <span class="text-sm text-muted">{{ $group->rayons->count() }} rayon</span>
+                </span>
+                <i data-lucide="chevron-down" class="rayon-chevron h-5 w-5 shrink-0 text-brand-700 transition-transform duration-300"></i>
+            </summary>
+            <ul class="divide-y divide-line border-t border-line px-5">
+                @forelse ($group->rayons as $rayon)
+                    @include('rayons._rayon-row')
                 @empty
-                    <tr>
-                        <td colspan="7" class="empty-state"><i data-lucide="map" class="mx-auto mb-2 block h-6 w-6 text-brand-600"></i><span>Belum ada data rayon.</span></td>
-                    </tr>
+                    <li class="py-3 text-sm text-muted">Belum ada rayon pada kelompok ini.</li>
                 @endforelse
-            </tbody>
-        </table>
+            </ul>
+        </details>
+    </section>
+@endforeach
+
+@if ($ungroupedRayons->isNotEmpty())
+    <section class="mt-5 overflow-hidden rounded-xl border border-line bg-white shadow-panel">
+        <details class="rayon-group">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 focus-visible:ring-2 focus-visible:ring-brand-600/30 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <span class="flex flex-wrap items-baseline gap-x-2">
+                    <span class="text-base font-bold tracking-tight text-ink">Rayon Lainnya</span>
+                    <span class="text-sm text-muted">{{ $ungroupedRayons->count() }} rayon</span>
+                </span>
+                <i data-lucide="chevron-down" class="rayon-chevron h-5 w-5 shrink-0 text-brand-700 transition-transform duration-300"></i>
+            </summary>
+            <ul class="divide-y divide-line border-t border-line px-5">
+                @foreach ($ungroupedRayons as $rayon)
+                    @include('rayons._rayon-row')
+                @endforeach
+            </ul>
+        </details>
+    </section>
+@endif
+
+@if ($groups->isEmpty() && $ungroupedRayons->isEmpty())
+    <div class="panel mt-5">
+        <div class="empty-block">
+            <span>Belum ada data rayon.</span>
+        </div>
     </div>
-    @if ($rayons->hasPages())
-        <div class="pagination-wrap border-t border-line px-5 py-4">{{ $rayons->links() }}</div>
-    @endif
-</div>
+@endif
 @endsection
