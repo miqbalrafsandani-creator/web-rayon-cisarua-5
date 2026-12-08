@@ -23,12 +23,6 @@ class StudentDirectoryProfileTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * Dua rayon dengan siswa-siswanya, satu admin rayon, satu admin pusat,
-     * dan satu super admin untuk pengujian cakupan Data Siswa per role.
-     *
-     * @return array<string, mixed>
-     */
     private function makeWorld(): array
     {
         $rayonA = Rayon::create(['name' => 'Rayon Coba A', 'code' => 'coba-a', 'is_active' => true]);
@@ -252,7 +246,6 @@ class StudentDirectoryProfileTest extends TestCase
     {
         $w = $this->makeWorld();
 
-        // Akun yang hanya tertaut melalui siswa_id (bukan students.user_id).
         $ownStudent = Student::create([
             'rayon_id' => $w['rayonA']->id,
             'nis' => '800004',
@@ -317,7 +310,6 @@ class StudentDirectoryProfileTest extends TestCase
             ->assertDontSee('>Edit<', false)
             ->assertDontSee('>Hapus<', false);
 
-        // Seluruh endpoint mutasi piket menolak siswa di backend.
         $this->actingAs($viewer)->post('/duties', [
             'type' => 'rayon',
             'day' => 'Senin',
@@ -371,7 +363,6 @@ class StudentDirectoryProfileTest extends TestCase
         $w = $this->makeWorld();
         $wednesday = Carbon::parse('2026-12-09');
 
-        // Akun A hanya tertaut melalui students.user_id (relasi student).
         $userA = User::factory()->create([
             'nis' => '800011', 'role' => 'student', 'rayon_id' => $w['rayonA']->id,
         ]);
@@ -381,7 +372,6 @@ class StudentDirectoryProfileTest extends TestCase
             'rombel' => 'PPLG XI-1', 'major' => 'PPLG',
         ]);
 
-        // Akun B hanya tertaut melalui users.siswa_id (relasi siswa).
         $studentB = Student::create([
             'rayon_id' => $w['rayonA']->id, 'nis' => '800012',
             'full_name' => 'Siswa Relasi SiswaId', 'class_level' => 'XI',
@@ -437,8 +427,6 @@ class StudentDirectoryProfileTest extends TestCase
         $this->assertSame($studentB->id, $responseB->viewData('personalStudent')->id);
         $this->assertCount(1, $responseB->viewData('personalDuties'));
 
-        // Kedua jalur sekaligus (viewer pada world tertaut dua arah ke
-        // record yang sama) tetap menghasilkan satu siswa personal.
         $viewerStudent = $w['viewer']['student'];
         $viewerSchedule = DutySchedule::create([
             'rayon_id' => $w['rayonA']->id,
@@ -521,8 +509,6 @@ class StudentDirectoryProfileTest extends TestCase
         $makeScheduleAndExecution($studentTwo, $wednesday, 'Izin');
         $makeScheduleAndExecution($studentOther, $monday, 'Sudah Piket');
 
-        // Pelaksanaan minggu sebelumnya untuk siswa yang sama: tidak
-        // boleh ikut terhitung pada rekap minggu ini.
         $previousSchedule = DutySchedule::create([
             'rayon_id' => $rayonA->id,
             'student_id' => $studentOne->id,
@@ -542,7 +528,6 @@ class StudentDirectoryProfileTest extends TestCase
             'recorded_by' => $adminA->id,
         ]);
 
-        // week_start terisi otomatis oleh model dari execution_date.
         $executionOne = DutyExecution::query()
             ->where('siswa_id', $studentOne->id)
             ->whereDate('execution_date', $monday->toDateString())
@@ -585,7 +570,6 @@ class StudentDirectoryProfileTest extends TestCase
         $w = $this->makeWorld();
         $peer = $w['peer']['student'];
 
-        // Admin rayon: hanya rayonnya, dengan tombol pengelolaan.
         $this->actingAs($w['adminA'])
             ->get('/students')
             ->assertOk()
@@ -603,7 +587,6 @@ class StudentDirectoryProfileTest extends TestCase
             ->assertSee('Telepon')
             ->assertSee('0812-SECRET-A2');
 
-        // Admin pusat: mengelola sesuai rayon aktif yang dipilih.
         $this->actingAs($w['centralAdmin'])
             ->withSession(['active_rayon_id' => $w['rayonA']->id])
             ->get('/students')
@@ -624,7 +607,6 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertDatabaseHas('students', ['id' => $peer->id, 'full_name' => 'Teman Serayon A Revisi']);
 
-        // Super admin: profil di luar rayon aktif tidak dapat dibuka.
         $this->actingAs($w['superAdmin'])
             ->withSession(['active_rayon_id' => $w['rayonB']->id])
             ->get('/students')
@@ -650,10 +632,6 @@ class StudentDirectoryProfileTest extends TestCase
         $peerUser = $w['peer']['user'];
         $oldHash = $peerUser->password;
 
-        // Update siswa yang sudah memiliki akun: email akun dikirim tanpa
-        // password baru. Sebelum perbaikan ini, aturan yang sama dengan
-        // create menolaknya dengan "account password is required when
-        // account email is present"; kini password lama dipertahankan.
         $this->actingAs($w['adminA'])
             ->put("/students/{$peer->id}", [
                 'nis' => $peer->nis,
@@ -669,8 +647,6 @@ class StudentDirectoryProfileTest extends TestCase
         $this->assertDatabaseHas('students', ['id' => $peer->id, 'full_name' => 'Teman Serayon A Terbaru']);
         $this->assertSame($oldHash, $peerUser->fresh()->password);
 
-        // Update siswa tanpa akun: mengisi email akun baru tetap wajib
-        // disertai password, karena di situlah akun benar-benar dibuat.
         $noAccount = Student::create([
             'rayon_id' => $w['rayonA']->id,
             'nis' => '800031',
@@ -693,7 +669,6 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertDatabaseHas('students', ['id' => $noAccount->id, 'full_name' => 'Siswa Tanpa Akun Baru']);
 
-        // Create siswa dengan email akun baru tetap wajib password.
         $this->actingAs($w['adminA'])
             ->post('/students', [
                 'nis' => '800032',
@@ -707,8 +682,6 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertDatabaseMissing('students', ['nis' => '800032']);
 
-        // Kelola Akun: edit nama/email/username sebagai super admin tanpa
-        // field password sama sekali; password lama tetap valid.
         $this->actingAs($w['superAdmin'])
             ->put("/users/{$peerUser->id}", [
                 'name' => 'Teman Serayon A Terbarui',
@@ -724,8 +697,6 @@ class StudentDirectoryProfileTest extends TestCase
         $this->assertSame('temanterbarui', $peerUser->username);
         $this->assertSame($oldHash, $peerUser->password);
 
-        // RBAC existing: admin pusat tetap tidak dapat mengedit akun siswa
-        // melalui Kelola Akun (hanya super admin).
         $this->actingAs($w['centralAdmin'])
             ->put("/users/{$peerUser->id}", [
                 'name' => 'Tidak Berubah',

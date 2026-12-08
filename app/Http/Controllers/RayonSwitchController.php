@@ -10,13 +10,6 @@ use Illuminate\Validation\Rule;
 
 class RayonSwitchController extends Controller
 {
-    /**
-     * Simpan rayon aktif terpilih ke session Super Admin.
-     *
-     * Endpoint ini sengaja tidak melewati ResolveRayonMiddleware agar
-     * Super Admin tetap dapat mengganti pilihan walaupun pilihan session
-     * sebelumnya sudah tidak valid.
-     */
     public function __invoke(Request $request): RedirectResponse
     {
         $data = $request->validate([

@@ -55,10 +55,6 @@ class DutyScheduleController extends Controller
         return $this->history($request, 'toilet');
     }
 
-    /**
-     * Halaman piket rayon/toilet: monitoring pelaksanaan berdasarkan hari terpilih
-     * (default hari ini), atau semua hari dalam satu tabel bila "Semua Hari" dipilih.
-     */
     private function dutyPage(Request $request, string $type): View
     {
         $weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
@@ -80,8 +76,6 @@ class DutyScheduleController extends Controller
             $selectedDate = $this->selectedDate($request);
             $selectedDay = in_array($selectedDate->dayName, $weekdays, true) ? $selectedDate->dayName : '';
 
-            // Input tanggal yang tidak valid tidak boleh diam-diam jatuh
-            // ke hari ini; perlakukan seperti akhir pekan: semua hari.
             if (! $this->isValidDateInput($request)) {
                 $selectedDate = $today;
                 $selectedDay = '';
@@ -102,10 +96,6 @@ class DutyScheduleController extends Controller
 
         $rayonId = $this->currentRayon()->id;
 
-        // Halaman utama piket menampilkan roster satu rayon untuk semua
-        // role; siswa bersifat read-only karena seluruh endpoint mutasi
-        // piket berada di grup middleware admin. Pembatasan per siswa
-        // hanya berlaku di halaman riwayat (history()).
         $studentDuties = DutySchedule::query()
             ->forRayon($rayonId)
             ->where('type', $type)
@@ -164,10 +154,6 @@ class DutyScheduleController extends Controller
         ]);
     }
 
-    /**
-     * Riwayat pelaksanaan piket: gabungan catatan pelaksanaan dan jadwal terjadwal
-     * pada rentang tanggal terpilih, lengkap dengan filter dan rekap mingguan.
-     */
     private function history(Request $request, string $type): View
     {
         $selectedDay = trim((string) $request->query('day', ''));
@@ -475,9 +461,6 @@ class DutyScheduleController extends Controller
         }, 'riwayat-piket-'.$type.'-'.$date->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /**
-     * Tanggal pelaksanaan terpilih dari filter, default hari ini.
-     */
     private function selectedDate(Request $request, ?Carbon $default = null): Carbon
     {
         $rawDate = trim((string) $request->query('date', ''));
@@ -493,10 +476,6 @@ class DutyScheduleController extends Controller
         }
     }
 
-    /**
-     * Periksa apakah nilai filter date terisi dan dapat diuraikan
-     * sebagai tanggal Y-m-d; string kosong dianggap valid.
-     */
     private function isValidDateInput(Request $request): bool
     {
         $rawDate = trim((string) $request->query('date', ''));
@@ -514,11 +493,6 @@ class DutyScheduleController extends Controller
         }
     }
 
-    /**
-     * Rekap pelaksanaan piket untuk minggu dari tanggal terpilih berdasarkan siswa unik terjadwal.
-     *
-     * @return array<string, int>
-     */
     private function dutyRecap(string $type, Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY);
@@ -594,33 +568,21 @@ class DutyScheduleController extends Controller
         return $this->redirectWithDate($request, $duty->type, $this->scheduleRedirectDate($duty))->with('success', 'Jadwal piket berhasil ditambahkan.');
     }
 
-    /**
-     * Unggah file jadwal piket toilet langsung dari halaman Piket Toilet.
-     */
     public function uploadToilet(Request $request): RedirectResponse
     {
         return $this->uploadQuickFile($request, 'toilet');
     }
 
-    /**
-     * Unggah file jadwal piket rayon langsung dari halaman Piket Rayon.
-     */
     public function uploadRayon(Request $request): RedirectResponse
     {
         return $this->uploadQuickFile($request, 'rayon');
     }
 
-    /**
-     * Tambah data siswa piket toilet.
-     */
     public function storeToiletStudent(Request $request): RedirectResponse
     {
         return $this->storeStudentDuty($request, 'toilet');
     }
 
-    /**
-     * Tambah data siswa piket rayon.
-     */
     public function storeRayonStudent(Request $request): RedirectResponse
     {
         return $this->storeStudentDuty($request, 'rayon');
@@ -688,9 +650,6 @@ class DutyScheduleController extends Controller
         return $this->redirectWithDate($request, $duty->type, $this->scheduleRedirectDate($duty))->with('success', 'Jadwal piket berhasil diperbarui.');
     }
 
-    /**
-     * Perbarui data siswa piket yang terhubung dengan Data Siswa.
-     */
     private function updateStudentDuty(Request $request, DutySchedule $duty): RedirectResponse
     {
         $rayonId = $this->currentRayon()->id;
@@ -844,9 +803,6 @@ class DutyScheduleController extends Controller
         return $this->redirectWithDate($request, $type, $date)->with('success', 'Data siswa piket berhasil ditambahkan.');
     }
 
-    /**
-     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
-     */
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();
@@ -856,9 +812,6 @@ class DutyScheduleController extends Controller
         return $rayon;
     }
 
-    /**
-     * Tanggal kemunculan nama hari tersebut di dalam minggu berjalan (Senin-Minggu).
-     */
     private function occurrenceDateForDay(string $day): Carbon
     {
         $offsets = [

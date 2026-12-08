@@ -218,9 +218,6 @@ class DutyExecutionController extends Controller
             ->with('success', 'Riwayat piket berhasil dihapus.');
     }
 
-    /**
-     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
-     */
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();

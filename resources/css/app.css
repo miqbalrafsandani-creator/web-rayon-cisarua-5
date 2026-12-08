@@ -4,14 +4,7 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
-/*
- * Design system — RAYONKU (Satu Platform, Semua Informasi Rayon)
- * Palet: hijau institusional yang tenang di atas latar netral slate yang
- * bersih (#f8fafc), dengan aksen kuningan yang dipakai sangat hemat. Tanpa gradien.
- * Token dan komponen di lapisan ini adalah satu-satunya sumber gaya
- * tampilan; halaman tidak mendefinisikan warna/spacing sendiri-sendiri
- * selain nilai turunan dari token di bawah.
- */
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
@@ -40,11 +33,7 @@
     --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -16px rgb(15 23 42 / 0.10);
 }
 
-/*
- * shadcn/ui tokens (Tailwind 4, CSS variables) — values are mapped to the
- * RAYONKU palette above so utilities such as bg-primary, bg-background, and
- * ring-ring used by components/ui/button.tsx stay on-brand.
- */
+
 :root {
     --radius: 0.5rem;
     --background: #f8fafc;
@@ -104,8 +93,7 @@
     --color-primary-foreground: var(--primary-foreground);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
-    /* --color-muted stays the project's text grey (#71807a in @theme above);
-       shadcn's --muted surface token is intentionally not mapped to it. */
+
     --color-muted-foreground: var(--muted-foreground);
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
@@ -148,7 +136,7 @@
 }
 
 @layer components {
-    /* ---------- Tipografi halaman ---------- */
+
     .eyebrow {
         @apply text-[11px] font-semibold tracking-[0.16em] text-brand-700 uppercase;
     }
@@ -169,7 +157,7 @@
         @apply mt-0.5 text-[13px] text-muted;
     }
 
-    /* ---------- Panel & kartu ---------- */
+
     .panel {
         @apply rounded-xl border border-line bg-white shadow-panel;
     }
@@ -178,22 +166,19 @@
         @apply p-5 sm:p-6;
     }
 
-    /* Chevron accordion kelompok rayon pada halaman Kelola Rayon */
+
     details.rayon-group[open] .rayon-chevron {
         transform: rotate(180deg);
     }
 
-    /* ---------- Tombol ---------- */
+
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 focus-visible:ring-4 focus-visible:ring-brand-600/15 focus-visible:outline-none active:translate-y-px;
         position: relative;
         overflow: hidden;
     }
 
-    /* Efek HighlightButton (components/ui/highlight-button.tsx) untuk semua
-       .btn: glow mengikuti kursor, overlay tipis, dan ripple saat diklik.
-       Elemen efek dibuat oleh initHighlightButtons() di resources/js/app.js
-       dan label tombol dibungkus .highlight-button-label agar selalu di atas. */
+
     .highlight-button-label {
         @apply relative z-10 inline-flex items-center justify-center;
         gap: inherit;
@@ -253,7 +238,7 @@
         @apply px-3 py-1.5 text-[13px];
     }
 
-    /* ---------- Tautan aksi di tabel / daftar ---------- */
+
     .link-action {
         @apply text-sm font-medium text-ink-soft transition hover:text-brand-700;
     }
@@ -266,7 +251,7 @@
         @apply text-sm font-medium text-red-600 transition hover:text-red-700 hover:underline hover:underline-offset-4;
     }
 
-    /* ---------- Form ---------- */
+
     .field-label {
         @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
     }
@@ -287,7 +272,7 @@
         @apply flex min-h-[132px] flex-col items-center justify-center rounded-xl border border-dashed border-brand-600/40 bg-brand-50/50 p-6 text-center;
     }
 
-    /* ---------- Badge ---------- */
+
     .badge {
         @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
     }
@@ -336,7 +321,7 @@
         @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-800 text-[10px] font-bold tracking-wide text-white;
     }
 
-    /* ---------- Navigasi sidebar ---------- */
+
     .nav-item {
         @apply flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium whitespace-nowrap text-ink-soft transition hover:bg-stone-100 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand-600/30 focus-visible:outline-none md:whitespace-normal;
     }
@@ -349,7 +334,7 @@
         @apply px-3.5 pt-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-muted uppercase;
     }
 
-    /* ---------- Tabel data ---------- */
+
     .data-table {
         @apply w-full text-left text-sm;
 
@@ -366,8 +351,7 @@
         }
     }
 
-    /* Di layar kecil tabel menjaga lebar bacanya dan bergeser horizontal
-       di dalam pembungkusnya, bukan terhimpit per kata. */
+
     @media (max-width: 767px) {
         .data-table {
             min-width: 720px;
@@ -382,12 +366,12 @@
         @apply px-6 py-12 text-center text-sm text-muted;
     }
 
-    /* Keadaan kosong di luar tabel: ikon + penjelasan, di tengah panel. */
+
     .empty-block {
         @apply flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-muted;
     }
 
-    /* ---------- Alert ---------- */
+
     .alert {
         @apply mb-6 flex items-start gap-3 rounded-xl border px-4 py-3.5 text-sm;
     }
@@ -401,7 +385,7 @@
     }
 }
 
-/* Pagination bawaan Laravel: samakan warna aksen dengan brand */
+
 .pagination-wrap nav [aria-current='page'] > span {
     background-color: var(--color-brand-700);
     border-color: var(--color-brand-700);

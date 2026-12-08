@@ -22,9 +22,6 @@
     </div>
 </div>
 
-{{-- Strip ringkasan tanpa kartu bersarang: total siswa sebagai angka utama,
-     tiga tingkat di bawahnya sebagai angka pendukung, dipisahkan whitespace
-     dan garis vertikal tipis. Satu keluarga warna brand untuk seluruhnya. --}}
 <section class="mt-8" aria-label="Ringkasan siswa">
     <div class="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_1fr_1fr] lg:gap-y-0">
         <div>
@@ -201,8 +198,6 @@
     </div>
     <div class="mt-5 grid gap-x-10 gap-y-4 md:grid-cols-2">
         @php
-            // Satu warna aksen untuk seluruh bar: panjang bar yang membawa makna,
-            // bukan warna yang berbeda-beda per jurusan.
             $majorColors = [
                 'PPLG' => 'bg-brand-600',
                 'DKV' => 'bg-brand-600',

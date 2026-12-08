@@ -13,9 +13,6 @@ use Illuminate\Support\Facades\Hash;
 #[Description('Provision the first Super Admin account (controlled, server-side only)')]
 class CreateSuperAdminCommand extends Command
 {
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         if (User::query()->where('role', 'super_admin')->exists()) {

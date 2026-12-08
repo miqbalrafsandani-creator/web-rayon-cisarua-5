@@ -138,7 +138,6 @@ class ModuleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Dina Lestari Updated');
 
-        // Siswa lain pada rayon yang sama dapat dilihat profilnya (read-only).
         $this->actingAs($studentUser)
             ->get("/students/{$otherStudent->id}")
             ->assertOk()
@@ -1052,9 +1051,7 @@ class ModuleAccessTest extends TestCase
 
     public function test_admin_can_mark_duty_execution_status_by_date_and_history_shows_recap(): void
     {
-        // Waktu tetap pada Rabu agar "kemarin" (Selasa) tidak pernah sama
-        // dengan Senin awal minggu; pada hari Selasa asli keduanya
-        // bertabrakan sehingga upsert menimpa catatan hari kemarin.
+
         Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00'));
         \Carbon\Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00'));
 
@@ -1528,9 +1525,6 @@ class ModuleAccessTest extends TestCase
             ->assertDontSee('Buat Akun')
             ->assertSee('Aktif');
 
-        // Informasi piket tidak lagi tampil pada profil; tempatnya modul
-        // Piket Rayon/Piket Toilet. Sidebar tetap memuat nama menu piket,
-        // jadi yang diperiksa adalah konten jadwal/statusnya.
         $this->actingAs($studentUser)
             ->get("/students/{$andi->id}")
             ->assertOk()
@@ -1792,8 +1786,6 @@ class ModuleAccessTest extends TestCase
             'is_active' => false,
         ]);
 
-        // Session yang menunjuk rayon nonaktif kini pulih ke rayon aktif
-        // pertama alih-alih terkunci 403 (perbaikan S-1).
         $firstActiveId = Rayon::query()->where('is_active', true)->orderBy('id')->value('id');
 
         $this->actingAs($superAdmin)
@@ -1822,8 +1814,6 @@ class ModuleAccessTest extends TestCase
 
         $scopedInstance = app(CurrentRayon::class);
 
-        // Simulasi batas antar-request pada runtime proses panjang (Octane):
-        // instance scoped dibersihkan container, konteks lama tidak terbawa.
         app()->forgetScopedInstances();
 
         $this->assertNotSame($scopedInstance, app(CurrentRayon::class));
@@ -1833,7 +1823,6 @@ class ModuleAccessTest extends TestCase
 
         $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
 
-        // Urutan Super Admin berganti rayon tidak tertukar pada request berikutnya.
         $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
 
         $this->actingAs($superAdmin)

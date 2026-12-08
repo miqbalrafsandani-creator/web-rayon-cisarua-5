@@ -22,11 +22,6 @@ class UserController extends Controller
     {
         abort_unless($request->user()->can('viewAny', User::class), 403);
 
-        // Halaman utama menampilkan kelompok rayon beserta rayon
-        // anaknya; daftar akun dibuka per rayon melalui rayon().
-        // Operator global melihat semua kelompok, admin rayon hanya
-        // kelompok yang memuat rayon miliknya (dan rayon itu sendiri
-        // bila belum masuk kelompok mana pun).
         $groups = RayonGroup::query()
             ->whereHas('rayons', function ($query) use ($request) {
                 $query->where('is_active', true)
@@ -78,9 +73,6 @@ class UserController extends Controller
         return view('users.group', compact('rayonGroup', 'rayons'));
     }
 
-    /**
-     * Tambahkan hitungan akun siswa per rayon ke query rayon mana pun.
-     */
     private function withStudentAccountCounts(mixed $query): mixed
     {
         return $query->withCount([
@@ -120,12 +112,6 @@ class UserController extends Controller
         return view('users.rayon', compact('rayon', 'users'));
     }
 
-    /**
-     * Autocomplete pencarian siswa untuk form Tambah Akun Pengguna.
-     * Admin rayon hanya mencari pada rayonnya; operator global pada
-     * semua rayon, atau pada rayon tertentu bila rayon_id diberikan.
-     * Hasil dibatasi dan tidak membawa data sensitif.
-     */
     public function studentSearch(Request $request): JsonResponse
     {
         abort_unless($request->user()->can('viewAny', User::class), 403);
@@ -205,11 +191,6 @@ class UserController extends Controller
         return to_route('users.index')->with('success', 'Akun pengguna berhasil dibuat.');
     }
 
-    /**
-     * Buat akun login untuk Student yang sudah terdaftar. Identitas
-     * (nama, NIS, rayon) selalu diambil dari record Student di database,
-     * bukan dari input pengguna.
-     */
     private function storeStudentAccount(Request $request): RedirectResponse
     {
         $studentRule = $request->user()->isRayonAdmin()
@@ -231,10 +212,6 @@ class UserController extends Controller
             ->with('success', 'Akun siswa berhasil dibuat.');
     }
 
-    /**
-     * Buat akun siswa langsung dari halaman rayon. Rayon konteks berasal
-     * dari route yang sudah diotorisasi policy viewRayon, bukan input.
-     */
     public function storeRayonStudentAccount(Request $request, Rayon $rayon): RedirectResponse
     {
         abort_unless($request->user()->can('viewRayon', $rayon), 404);
@@ -256,12 +233,6 @@ class UserController extends Controller
             ->with('success', 'Akun siswa berhasil dibuat.');
     }
 
-    /**
-     * Buat user siswa dari record Student yang sudah terdaftar,
-     * menolak pembuatan akun kedua melalui kedua jalur relasi.
-     *
-     * @param  array{email: string, username: ?string, password: string}  $data
-     */
     private function createStudentAccountFor(Student $student, array $data): User
     {
         if ($student->user_id !== null || $student->account !== null) {

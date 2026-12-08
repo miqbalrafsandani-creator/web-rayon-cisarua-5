@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -18,19 +17,11 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /**
-     * @var array<int, string>
-     */
     public const ROLES = ['super_admin', 'central_admin', 'admin', 'student'];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -104,20 +95,11 @@ class User extends Authenticatable
         return $this->role === 'student';
     }
 
-    /**
-     * Pengguna yang boleh mengelola data pada rayon konteksnya:
-     * admin rayon pada rayon miliknya, operator global pada rayon aktifnya.
-     * Nama ini menandai kemampuan mengelola, bukan cakupan rayonnya;
-     * pemeriksaan rayon per-record tetap dilakukan terpisah.
-     */
     public function canManageRayon(): bool
     {
         return $this->isRayonAdmin() || $this->isGlobalOperator();
     }
 
-    /**
-     * Alias lama untuk pengguna pengelola (admin rayon atau operator global).
-     */
     public function isAdmin(): bool
     {
         return $this->canManageRayon();

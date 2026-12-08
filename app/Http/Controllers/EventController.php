@@ -152,9 +152,6 @@ class EventController extends Controller
         return to_route('events.index')->with('success', 'Event berhasil dihapus.');
     }
 
-    /**
-     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
-     */
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();

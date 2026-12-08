@@ -11,9 +11,6 @@ use Illuminate\Support\Carbon;
 #[Fillable(['siswa_id', 'duty_schedule_id', 'type', 'execution_date', 'week_start', 'status', 'notes', 'recorded_by'])]
 class DutyExecution extends Model
 {
-    /**
-     * @var array<int, string>
-     */
     public const STATUSES = ['Sudah Piket', 'Belum Piket', 'Izin'];
 
     protected function casts(): array

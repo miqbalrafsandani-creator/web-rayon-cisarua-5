@@ -17,25 +17,15 @@ use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    /**
-     * Daftar jurusan yang tersedia.
-     */
     private const MAJORS = ['PPLG', 'DKV', 'TJKT', 'HTL', 'PMN', 'KLN', 'MPLB'];
 
-    /**
-     * Jumlah rombel maksimal untuk setiap kombinasi kelas dan jurusan.
-     */
     private const ROMBEL_PER_CLASS = 6;
 
-    /**
-     * Pesan validasi ketika NIS sudah dipakai.
-     */
     private const NIS_TAKEN_MESSAGE = 'NIS sudah digunakan, mohon untuk mengisi NIS berbeda!';
 
     public function index(Request $request): View
     {
-        // Semua role boleh membuka daftar; cakupan datanya selalu rayon
-        // konteks aktif dari server (CurrentRayon), bukan input pengguna.
+
         abort_unless($request->user()->can('viewAny', Student::class), 403);
 
         $rayonId = $this->currentRayon()->id;
@@ -67,9 +57,6 @@ class StudentController extends Controller
         return view('students.create');
     }
 
-    /**
-     * Pencarian siswa untuk dropdown pencarian pada halaman piket.
-     */
     public function search(Request $request): JsonResponse
     {
         $keyword = trim((string) $request->query('q', ''));
@@ -109,11 +96,6 @@ class StudentController extends Controller
         return $this->showProfile($request, $student);
     }
 
-    /**
-     * Profil Saya: identitas siswa selalu diambil dari relasi akun yang
-     * sedang login (student melalui user_id, atau siswa melalui siswa_id),
-     * tidak pernah dari parameter URL.
-     */
     public function profile(Request $request): View
     {
         $own = $request->user()->student ?? $request->user()->siswa;
@@ -129,8 +111,6 @@ class StudentController extends Controller
 
         $student->loadMissing(['rayon', 'user', 'account']);
 
-        // Informasi piket sengaja tidak dimuat di sini: jadwal dan status
-        // pelaksanaan hanya tampil pada modul Piket Rayon/Piket Toilet.
         $attendanceRecap = $student->attendances()
             ->select('category')
             ->selectRaw('COUNT(*) as total')
@@ -186,11 +166,6 @@ class StudentController extends Controller
         return to_route('students.index')->with('success', 'Data siswa berhasil dihapus.');
     }
 
-    /**
-     * Aturan validasi data siswa.
-     *
-     * @return array<string, array<int, mixed>>
-     */
     private function rules(Request $request, ?Student $student = null): array
     {
         $linkedAccountId = $student?->account?->id ?? $student?->user_id;
@@ -204,21 +179,13 @@ class StudentController extends Controller
             'rombel' => ['required', 'string', 'max:50', $this->rombelRule($request)],
             'phone' => ['nullable', 'string', 'max:30'],
             'account_email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($linkedAccountId)],
-            // Password hanya wajib saat membuat akun baru. Pada update
-            // siswa yang sudah memiliki akun, password kosong berarti
-            // password lama dipertahankan (createStudentAccount tidak
-            // menyentuh akun yang sudah ada).
+
             'account_password' => $hasLinkedAccount
                 ? ['nullable', 'string', 'min:8']
                 : ['nullable', 'required_with:account_email', 'string', 'min:8'],
         ];
     }
 
-    /**
-     * Buat akun login siswa dari form bila email diisi dan siswa belum punya akun.
-     *
-     * @param  array<string, mixed>  $data
-     */
     private function createStudentAccount(Student $student, array $data): void
     {
         if ($student->account !== null) {
@@ -342,11 +309,6 @@ class StudentController extends Controller
         return back()->with('success', "Akun {$student->full_name} sekarang {$newStatus}.");
     }
 
-    /**
-     * Buat akun login dengan password sementara acak untuk siswa yang belum punya akun.
-     *
-     * @return array{name: string, username: string, password: string}|null
-     */
     private function generateAccountFor(Student $student): ?array
     {
         $email = $student->nis.'@siswa.rayon.local';
@@ -381,9 +343,6 @@ class StudentController extends Controller
         ];
     }
 
-    /**
-     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
-     */
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();
@@ -393,9 +352,6 @@ class StudentController extends Controller
         return $rayon;
     }
 
-    /**
-     * Pastikan rombel yang dipilih sesuai dengan format [JURUSAN] [KELAS]-[NOMOR].
-     */
     private function rombelRule(Request $request): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($request): void {

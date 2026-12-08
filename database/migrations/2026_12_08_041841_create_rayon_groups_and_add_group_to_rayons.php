@@ -6,13 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Kelompok rayon hanya lapisan pengorganisasian navigasi: tabel baru
-     * rayon_groups dan kolom nullable rayon_group_id pada rayons.
-     * Semua relasi operasional tetap memakai rayon_id yang sebenarnya;
-     * rollback hanya melepas kolom kelompok dan tabel kelompok, tidak
-     * menyentuh data rayon mana pun.
-     */
     public function up(): void
     {
         Schema::create('rayon_groups', function (Blueprint $table) {
@@ -30,9 +23,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('rayons', function (Blueprint $table) {

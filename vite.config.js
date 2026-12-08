@@ -24,9 +24,9 @@ export default defineConfig({
     ],
     resolve: {
         alias: {
-            // shadcn/ui `@` alias, mapped to Laravel's JS root so that
-            // `@/components/ui/button` resolves to
-            // `resources/js/components/ui/button.tsx`.
+
+
+
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
     },

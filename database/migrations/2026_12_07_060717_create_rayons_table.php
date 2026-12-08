@@ -7,14 +7,8 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Kode rayon bawaan yang sudah ada sebelum multi-rayon.
-     */
     private const DEFAULT_RAYON_CODE = 'cisarua-5';
 
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('rayons', function (Blueprint $table) {
@@ -38,9 +32,6 @@ return new class extends Migration
         ]);
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('rayons');

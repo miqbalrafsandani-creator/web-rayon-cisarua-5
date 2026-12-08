@@ -92,7 +92,6 @@ Route::middleware(['auth', 'admin', 'mustChangePassword', 'resolveRayon'])->grou
     Route::resource('attendances', StudentAttendanceController::class)->only(['store', 'edit', 'update', 'destroy']);
 });
 
-// Route show tetap berada di grup auth terbawah agar route students.search di atas tidak tertangkap parameter {student}.
 Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
     Route::get('/students/{student}', [StudentController::class, 'show'])->name('students.show');
     Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');

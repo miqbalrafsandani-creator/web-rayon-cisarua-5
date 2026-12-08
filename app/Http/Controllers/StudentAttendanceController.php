@@ -16,9 +16,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentAttendanceController extends Controller
 {
-    /**
-     * Pesan validasi ketika kehadiran siswa pada tanggal tersebut sudah diinput.
-     */
     private const DUPLICATE_MESSAGE = 'Kehadiran siswa untuk tanggal ini sudah diinput.';
 
     public function index(Request $request): View
@@ -321,9 +318,6 @@ class StudentAttendanceController extends Controller
             ->with('success', 'Kehadiran siswa berhasil dihapus.');
     }
 
-    /**
-     * Rayon konteks dari server (bukan dari input), seperti DashboardController.
-     */
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();
@@ -333,9 +327,6 @@ class StudentAttendanceController extends Controller
         return $rayon;
     }
 
-    /**
-     * Tanggal kehadiran terpilih dari filter, default hari ini.
-     */
     private function selectedAttendanceDate(Request $request): Carbon
     {
         $rawDate = trim((string) $request->query('att_date', ''));
@@ -351,11 +342,6 @@ class StudentAttendanceController extends Controller
         }
     }
 
-    /**
-     * Rekap kehadiran per kategori untuk tanggal terpilih, dihitung dari siswa unik.
-     *
-     * @return array<string, int>
-     */
     private function attendanceRecap(Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $counts = StudentAttendance::query()
@@ -388,11 +374,6 @@ class StudentAttendanceController extends Controller
         return $recap;
     }
 
-    /**
-     * Rekap kehadiran per kategori untuk minggu berjalan, dihitung dari catatan kehadiran.
-     *
-     * @return array<string, int>
-     */
     private function weeklyAttendanceRecap(Carbon $date, ?int $studentId = null, ?int $rayonId = null): array
     {
         $counts = StudentAttendance::query()

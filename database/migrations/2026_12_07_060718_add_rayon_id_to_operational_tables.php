@@ -7,21 +7,10 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Kode rayon bawaan yang menjadi pemilik seluruh data lama.
-     */
     private const DEFAULT_RAYON_CODE = 'cisarua-5';
 
-    /**
-     * Tabel operasional pemilik langsung data per rayon.
-     *
-     * @var array<int, string>
-     */
     private const TABLES = ['students', 'users', 'schedules', 'events', 'duty_schedules'];
 
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         foreach (self::TABLES as $table) {
@@ -37,15 +26,6 @@ return new class extends Migration
         $this->backfillRayonIds();
     }
 
-    /**
-     * Isi rayon_id data lama dengan Rayon Cisarua 5.
-     *
-     * Kolom sengaja nullable pada tahap ini (expand): pembuatan data baru
-     * oleh kode aplikasi akan mulai mengisi rayon_id pada tahap berikutnya,
-     * dan constraint NOT NULL menyusul setelahnya (contract). Pengguna
-     * siswa yang belum terhubung ke data siswa dibiarkan NULL untuk
-     * diputuskan manual, bukan ditebak.
-     */
     private function backfillRayonIds(): void
     {
         $defaultRayonId = DB::table('rayons')
@@ -91,9 +71,6 @@ return new class extends Migration
             });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         foreach (self::TABLES as $table) {

@@ -33,9 +33,6 @@ class DashboardController extends Controller
             ])
             ->get();
 
-        // Siswa pemilik akun dapat tertaut melalui students.user_id
-        // (relasi student) atau users.siswa_id (relasi siswa); keduanya
-        // menunjuk record Student yang sama sehingga tidak terduplikasi.
         $personalStudent = auth()->user()?->canManageRayon()
             ? null
             : (auth()->user()?->student ?? auth()->user()?->siswa);

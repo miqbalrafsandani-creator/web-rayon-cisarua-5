@@ -24,19 +24,6 @@ class CurrentRayon
         return $this->rayon?->id;
     }
 
-    /**
-     * Tentukan rayon aktif untuk pengguna.
-     *
-     * Operator global (Super Admin dan Admin Pusat) mengikuti pilihan
-     * rayon pada session; bila belum ada pilihan, dipakai rayon aktif
-     * pertama. Bila pilihan session tidak valid atau mengarah ke rayon
-     * nonaktif, operator global jatuh ke rayon aktif pertama yang sama
-     * agar tidak terkunci — fallback tidak pernah memilih rayon
-     * nonaktif, dan hanya menghasilkan null bila tidak ada rayon aktif
-     * sama sekali. Admin rayon dan siswa mengikuti rayon yang ditetapkan
-     * pada akun atau data siswanya; akun tanpa rayon (atau rayonnya
-     * nonaktif) menghasilkan null.
-     */
     public function resolveFor(User $user, mixed $selectedRayonId = null): ?Rayon
     {
         if ($user->isGlobalOperator()) {

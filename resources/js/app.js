@@ -111,9 +111,7 @@ function renderIcons() {
     });
 }
 
-/**
- * Pilihan rombel pada form siswa mengikuti kelas dan jurusan terpilih.
- */
+
 function initRombelBuilder() {
     const classSelect = document.getElementById('class_level');
     const majorSelect = document.getElementById('major');
@@ -165,9 +163,7 @@ function initRombelBuilder() {
     rebuild(false);
 }
 
-/**
- * Pencarian siswa (autocomplete) pada halaman piket.
- */
+
 function initStudentPicker(picker) {
     const searchInput = picker.querySelector('[data-student-search]');
     const hiddenInput = picker.querySelector('[data-student-id]');
@@ -313,11 +309,7 @@ function initStudentPicker(picker) {
     });
 }
 
-/**
- * Pembatalan pada komponen upload file: mengosongkan pilihan file,
- * menyembunyikan pratinjau, dan mengembalikan tampilan ke kondisi awal.
- * File yang sudah tersimpan di server tidak disentuh.
- */
+
 function initUploadCancellers() {
     function clearPreview(input) {
         const preview = document.querySelector(`[data-upload-preview-for="${input.id}"]`);
@@ -417,9 +409,7 @@ function initUploadCancellers() {
     });
 }
 
-/**
- * Aksi massal pada form Input Kehadiran Massal.
- */
+
 function initBulkAttendance() {
     const wrapper = document.querySelector('[data-bulk-attendance]');
 
@@ -501,9 +491,7 @@ function initBulkAttendance() {
     });
 }
 
-/**
- * Autocomplete siswa pada kolom pencarian: mengetik nama menampilkan saran siswa.
- */
+
 function initStudentAutocomplete(input) {
     const endpoint = input.dataset.endpoint;
     const container = input.parentElement;
@@ -613,9 +601,7 @@ function initStudentAutocomplete(input) {
     });
 }
 
-/**
- * Filter langsung: form ter-submit otomatis saat input berubah.
- */
+
 function initLiveFilters() {
     document.querySelectorAll('form[data-live-filter]').forEach((form) => {
         let debounceTimer = null;
@@ -641,12 +627,7 @@ function initLiveFilters() {
     });
 }
 
-/**
- * Penjaga submit ganda: tombol submit dinonaktifkan begitu form mulai
- * dikirim agar tidak terkirim dua kali. Didaftarkan terakhir agar
- * handler yang membatalkan submit (mis. picker siswa) dihormati lebih
- * dulu melalui event.defaultPrevented.
- */
+
 function initSubmitGuards() {
     document.querySelectorAll('form').forEach((form) => {
         form.addEventListener('submit', (event) => {
@@ -661,14 +642,7 @@ function initSubmitGuards() {
     });
 }
 
-/**
- * Efek HighlightButton pada semua tombol .btn yang sudah ada (landing,
- * login, dan seluruh halaman dashboard): glow blur mengikuti kursor saat
- * hover, border menyala, dan ripple menyebar dari titik klik — sama seperti
- * komponen React di resources/js/components/ui/highlight-button.tsx.
- * Markup tidak diubah bentuknya selain membungkus isi tombol ke dalam
- * span label; perilaku link/form tombol tidak disentuh.
- */
+
 function initHighlightButtons() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         return;
@@ -744,12 +718,7 @@ function initHighlightButtons() {
     });
 }
 
-/**
- * Pencarian siswa pada form Tambah Akun Pengguna (role Akun Siswa):
- * mengetik nama/NIS menampilkan hasil dari server, memilih hasil mengisi
- * identitas siswa terpilih yang diambil dari database. Field identitas
- * manual (nama/NIS/rayon) hanya tampil untuk role pengelola.
- */
+
 function initStudentAccountPicker() {
     const roleSelect = document.getElementById('new-user-role');
     const picker = document.getElementById('student-picker-fields');
@@ -775,8 +744,8 @@ function initStudentAccountPicker() {
     let currentItems = [];
 
     function syncMode() {
-        // Tanpa dropdown role (halaman rayon), mode siswa selalu aktif
-        // dan visibilitasnya diatur toggle form tersendiri.
+
+
         if (! roleSelect) {
             return;
         }
@@ -940,10 +909,7 @@ function initStudentAccountPicker() {
     }
 }
 
-/**
- * Tombol Tambah Akun Siswa pada halaman rayon membuka/menutup form
- * pembuatan akun siswa inline tanpa berpindah halaman.
- */
+
 function initRayonStudentAccountToggle() {
     const button = document.getElementById('toggle-add-student-account');
     const form = document.getElementById('add-student-account-form');

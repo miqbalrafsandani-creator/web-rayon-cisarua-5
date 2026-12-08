@@ -8,14 +8,6 @@ use Illuminate\Database\Seeder;
 
 class RayonGroupSeeder extends Seeder
 {
-    /**
-     * Isi keanggotaan kelompok rayon dari nama rayon aktual yang berpola
-     * "<Kelompok> <angka>" (awalan "Rayon " opsional dilepas lebih dulu).
-     *
-     * Idempoten: kelompok dibuat dengan firstOrCreate berdasarkan nama,
-     * dan rayon yang namanya tidak berpola angka dibiarkan tanpa kelompok
-     * — tidak pernah ditebak. Menjalankan seeder berkali-kali aman.
-     */
     public function run(): void
     {
         Rayon::query()->orderBy('name')->get()->each(function (Rayon $rayon) {

@@ -9,18 +9,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ResolveRayonMiddleware
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $currentRayon = app(CurrentRayon::class);
 
-        // Bersihkan konteks dari request sebelumnya sebagai pengaman
-        // tambahan pada runtime proses panjang; instance scoped juga
-        // dibersihkan container di batas antar-request.
         $currentRayon->set(null);
 
         $user = $request->user();
@@ -40,8 +32,6 @@ class ResolveRayonMiddleware
             abort(403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
         }
 
-        // Perbarui session bila pilihan semula kosong atau hasil fallback
-        // berbeda dari pilihan, agar konteks tidak valid tidak terus dipakai.
         if ($user->isGlobalOperator() && (int) $selectedRayonId !== $rayon->id) {
             $request->session()->put('active_rayon_id', $rayon->id);
         }

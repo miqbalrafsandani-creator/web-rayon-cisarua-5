@@ -14,9 +14,6 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
         $admin = User::updateOrCreate(
@@ -48,7 +45,6 @@ class DatabaseSeeder extends Seeder
             'phone' => '081234567890',
         ];
 
-        // Cari berdasarkan NIS atau user_id agar seeder aman dijalankan ulang.
         $sampleStudent = Student::query()
             ->where('nis', 'siswa001')
             ->orWhere('user_id', $studentUser->id)

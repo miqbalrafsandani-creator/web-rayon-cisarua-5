@@ -66,8 +66,6 @@
                 'Rayon' => $student->rayon?->name ?? '-',
             ];
 
-            // Nomor telepon dan status akun hanya untuk diri sendiri atau
-            // pengelola; teman satu rayon melihat profil tanpa data pribadi itu.
             if ($canManageStudents || $isOwnProfile) {
                 $account = $student->account ?? $student->user;
                 $profileRows['Telepon'] = $student->phone ?: '-';

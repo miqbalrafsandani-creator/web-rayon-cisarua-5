@@ -11,9 +11,6 @@ use Illuminate\Support\Carbon;
 #[Fillable(['siswa_id', 'attendance_date', 'week_start', 'category', 'notes', 'recorded_by'])]
 class StudentAttendance extends Model
 {
-    /**
-     * @var array<int, string>
-     */
     public const CATEGORIES = ['Hadir', 'Izin', 'Sakit', 'PKL', 'Dispensasi', 'Alfa', 'Libur'];
 
     protected function casts(): array
