@@ -52,6 +52,37 @@ class StudentController extends Controller
         return view('students.index', compact('students', 'rombels'));
     }
 
+    public function friends(Request $request): View
+    {
+        abort_unless($request->user()->isStudent(), 403);
+
+        $rayonId = $this->currentRayon()->id;
+
+        $friends = Student::query()
+            ->forRayon($rayonId)
+            ->select(['id', 'rayon_id', 'nis', 'full_name', 'class_level', 'major', 'rombel'])
+            ->with(['dutySchedules' => fn ($query) => $query->select(['id', 'student_id', 'type', 'day', 'duty_date'])->whereNull('file_path')->orderBy('type')->orderBy('day')])
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = $request->string('search')->toString();
+                $query->where(function ($query) use ($search) {
+                    $query->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('nis', 'like', "%{$search}%");
+                });
+            })
+            ->when($request->filled('class_level'), fn ($query) => $query->where('class_level', $request->class_level))
+            ->when($request->filled('major'), fn ($query) => $query->where('major', $request->major))
+            ->when($request->filled('rombel'), fn ($query) => $query->where('rombel', $request->rombel))
+            ->orderBy('full_name')
+            ->paginate(10)
+            ->withQueryString();
+
+        $rombels = Student::query()->forRayon($rayonId)->select('rombel')->distinct()->orderBy('rombel')->pluck('rombel');
+
+        $ownStudentId = $request->user()->student?->id ?? $request->user()->siswa_id;
+
+        return view('students.friends', compact('friends', 'rombels', 'ownStudentId'));
+    }
+
     public function create(): View
     {
         return view('students.create');

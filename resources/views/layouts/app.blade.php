@@ -87,7 +87,11 @@
                         ['label' => 'Informasi', 'icon' => 'megaphone', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
                     ];
 
-                    if (auth()->user()?->student || auth()->user()?->siswa) {
+                    if (auth()->user()?->isStudent()) {
+                        $navItems[] = ['label' => 'Teman Rayon', 'icon' => 'users', 'route' => 'teman.index', 'active' => request()->routeIs('teman.*')];
+                    }
+
+                    if (auth()->user()?->isStudent() && (auth()->user()?->student || auth()->user()?->siswa)) {
                         $navItems[] = ['label' => 'Profil Saya', 'icon' => 'user-round', 'route' => 'profile.show', 'active' => request()->routeIs('profile.*')];
                     }
 

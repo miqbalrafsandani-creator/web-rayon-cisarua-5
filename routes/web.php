@@ -38,6 +38,7 @@ Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(functio
     Route::get('/password', [AuthController::class, 'editPassword'])->name('password.edit');
     Route::put('/password', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::get('/profil-saya', [StudentController::class, 'profile'])->name('profile.show');
+    Route::get('/teman-rayon', [StudentController::class, 'friends'])->name('teman.index');
 
     Route::get('/students/search', [StudentController::class, 'search'])->name('students.search');
     Route::resource('students', StudentController::class)->only(['index']);

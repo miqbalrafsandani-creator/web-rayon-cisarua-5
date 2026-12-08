@@ -708,4 +708,233 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertSame('Teman Serayon A Terbarui', $peerUser->fresh()->name);
     }
+
+    public function test_student_can_view_teman_rayon_same_rayon_with_safe_fields(): void
+    {
+        $w = $this->makeWorld();
+
+        $peerDuty = DutySchedule::query()->where('student_id', $w['peer']['student']->id)->where('type', 'rayon')->firstOrFail();
+
+        $response = $this->actingAs($w['viewer']['user'])
+            ->get('/teman-rayon')
+            ->assertOk()
+            ->assertSee('Teman Rayon')
+            ->assertSee('Siswa Penonton A')
+            ->assertSee('Anda')
+            ->assertSee('Teman Serayon A')
+            ->assertSee('800002')
+            ->assertSee($peerDuty->day)
+            ->assertDontSee('Siswa Rayon B')
+            ->assertDontSee('0812-SECRET-A2')
+            ->assertDontSee('teman-a@example.test')
+            ->assertDontSee('Belum Memiliki Akun')
+            ->assertDontSee('Sudah Piket')
+            ->assertDontSee('>Detail<', false)
+            ->assertDontSee('>Edit<', false)
+            ->assertDontSee('>Hapus<', false);
+
+        $friends = $response->viewData('friends');
+
+        $this->assertSame(2, $friends->total());
+        $this->assertTrue($friends->every(fn ($student) => $student->rayon_id === $w['rayonA']->id));
+        $this->assertTrue($friends->every(fn ($student) => $student->phone === null));
+    }
+
+    public function test_teman_rayon_search_filter_and_pagination_stay_within_student_rayon(): void
+    {
+        $w = $this->makeWorld();
+
+        for ($i = 1; $i <= 9; $i++) {
+            Student::create([
+                'rayon_id' => $w['rayonA']->id,
+                'nis' => '80020'.$i,
+                'full_name' => 'Siswa Tambahan Teman '.$i,
+                'class_level' => 'X',
+                'rombel' => 'PPLG X-1',
+                'major' => 'PPLG',
+            ]);
+        }
+
+        $response = $this->actingAs($w['viewer']['user'])->get('/teman-rayon')->assertOk();
+
+        $this->assertSame(11, $response->viewData('friends')->total());
+        $this->assertSame(10, $response->viewData('friends')->perPage());
+        $this->assertTrue($response->viewData('friends')->hasPages());
+
+        $this->actingAs($w['viewer']['user'])
+            ->get('/teman-rayon?page=2')
+            ->assertOk()
+            ->assertViewHas('friends', fn ($friends) => $friends->count() === 1);
+
+        $response = $this->actingAs($w['viewer']['user'])
+            ->get('/teman-rayon?search=Siswa%20Rayon%20B')
+            ->assertOk()
+            ->assertSee('Belum ada teman rayon yang cocok');
+
+        $this->assertSame(0, $response->viewData('friends')->total());
+
+        $response = $this->actingAs($w['viewer']['user'])
+            ->get('/teman-rayon?search=800003')
+            ->assertOk()
+            ->assertSee('Belum ada teman rayon yang cocok');
+
+        $this->assertSame(0, $response->viewData('friends')->total());
+
+        $this->actingAs($w['viewer']['user'])
+            ->get('/teman-rayon?search=Teman%20Serayon&class_level=XI&major=PPLG&rombel=PPLG%20XI-1')
+            ->assertOk()
+            ->assertSee('Teman Serayon A')
+            ->assertDontSee('Siswa Penonton A');
+    }
+
+    public function test_non_student_roles_cannot_access_teman_rayon(): void
+    {
+        $w = $this->makeWorld();
+
+        $this->actingAs($w['adminA'])->get('/teman-rayon')->assertForbidden();
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->get('/teman-rayon')
+            ->assertForbidden();
+
+        $this->actingAs($w['superAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->get('/teman-rayon')
+            ->assertForbidden();
+
+        $this->actingAs($w['viewer']['user'])->post('/teman-rayon')->assertStatus(405);
+    }
+
+    public function test_student_without_linked_student_record_gets_404_on_profile_saya_despite_parameters(): void
+    {
+        $w = $this->makeWorld();
+
+        $orphan = User::factory()->create([
+            'role' => 'student',
+            'rayon_id' => $w['rayonA']->id,
+        ]);
+
+        $this->actingAs($orphan)->get('/profil-saya')->assertNotFound();
+
+        $this->actingAs($orphan)
+            ->get('/profil-saya?student_id='.$w['peer']['student']->id)
+            ->assertNotFound();
+
+        $this->actingAs($orphan)
+            ->get('/profil-saya?nis=800002')
+            ->assertNotFound();
+
+        $this->actingAs($w['viewer']['user'])
+            ->get('/profil-saya?student_id='.$w['peer']['student']->id)
+            ->assertOk()
+            ->assertSee('Siswa Penonton A')
+            ->assertDontSee('Teman Serayon A')
+            ->assertDontSee('0812-SECRET-A2');
+    }
+
+    public function test_global_operator_duty_execution_writes_follow_current_rayon(): void
+    {
+        $w = $this->makeWorld();
+
+        $otherSchedule = DutySchedule::create([
+            'rayon_id' => $w['rayonB']->id,
+            'student_id' => $w['otherRayon']['student']->id,
+            'type' => 'rayon',
+            'day' => 'Senin',
+            'rombel' => 'PPLG XI-1',
+            'members' => $w['otherRayon']['student']->full_name,
+            'is_active' => true,
+        ]);
+
+        $otherExecution = DutyExecution::create([
+            'siswa_id' => $w['otherRayon']['student']->id,
+            'duty_schedule_id' => $otherSchedule->id,
+            'type' => 'rayon',
+            'execution_date' => Carbon::now()->startOfWeek(Carbon::MONDAY)->toDateString(),
+            'status' => 'Sudah Piket',
+            'recorded_by' => $w['adminA']->id,
+        ]);
+
+        $peerExecution = DutyExecution::query()->where('siswa_id', $w['peer']['student']->id)->firstOrFail();
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->put("/duty-executions/{$peerExecution->id}", ['status' => 'Izin'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('duty_executions', ['id' => $peerExecution->id, 'status' => 'Izin']);
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->put("/duty-executions/{$otherExecution->id}", ['status' => 'Izin'])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('duty_executions', ['id' => $otherExecution->id, 'status' => 'Sudah Piket']);
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->delete("/duty-executions/{$otherExecution->id}")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('duty_executions', ['id' => $otherExecution->id]);
+
+        $futureDate = Carbon::now()->startOfWeek(Carbon::MONDAY)->addWeek()->toDateString();
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+            ->post('/duty-executions', [
+                'duty_schedule_id' => $otherSchedule->id,
+                'student_id' => $w['peer']['student']->id,
+                'execution_date' => $futureDate,
+                'status' => 'Sudah Piket',
+            ])
+            ->assertSessionHasErrors('duty_schedule_id');
+
+        $this->assertDatabaseMissing('duty_executions', [
+            'siswa_id' => $w['peer']['student']->id,
+            'execution_date' => $futureDate,
+        ]);
+
+        $this->actingAs($w['centralAdmin'])
+            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+            ->put("/duty-executions/{$otherExecution->id}", ['status' => 'Izin'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('duty_executions', ['id' => $otherExecution->id, 'status' => 'Izin']);
+    }
+
+    public function test_student_duty_history_shows_only_own_executions(): void
+    {
+        $w = $this->makeWorld();
+
+        $monday = Carbon::now()->startOfWeek(Carbon::MONDAY);
+
+        $viewerSchedule = DutySchedule::create([
+            'rayon_id' => $w['rayonA']->id,
+            'student_id' => $w['viewer']['student']->id,
+            'type' => 'rayon',
+            'day' => $monday->copy()->locale('id')->dayName,
+            'duty_date' => $monday->toDateString(),
+            'rombel' => 'PPLG XI-1',
+            'members' => $w['viewer']['student']->full_name,
+            'is_active' => true,
+        ]);
+
+        DutyExecution::create([
+            'siswa_id' => $w['viewer']['student']->id,
+            'duty_schedule_id' => $viewerSchedule->id,
+            'type' => 'rayon',
+            'execution_date' => $monday->toDateString(),
+            'status' => 'Izin',
+            'recorded_by' => $w['adminA']->id,
+        ]);
+
+        $this->actingAs($w['viewer']['user'])
+            ->get('/piket-rayon/riwayat?date='.$monday->format('Y-m-d'))
+            ->assertOk()
+            ->assertSee('Siswa Penonton A')
+            ->assertDontSee('Teman Serayon A')
+            ->assertDontSee('Siswa Rayon B');
+    }
 }
