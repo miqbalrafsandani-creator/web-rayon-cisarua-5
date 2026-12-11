@@ -30,7 +30,7 @@
         @if (auth()->user()->isAdmin())
             <a href="{{ route($exportRoute, request()->only(['day', 'search', 'date'])) }}" class="btn btn-secondary">
                 <i data-lucide="download" class="h-4 w-4"></i>
-                Export CSV
+                Export Excel
             </a>
             <button type="button" onclick="window.print()" class="btn btn-secondary">
                 <i data-lucide="printer" class="h-4 w-4"></i>
@@ -95,7 +95,7 @@
                     <th>Rombel</th>
                     <th>Jenis Piket</th>
                     <th>Status Pelaksanaan</th>
-                    <th>Keterangan</th>
+                    <th>Tugas Piket</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -120,7 +120,7 @@
                         <td>
                             <span class="badge {{ $executionBadges[$row->status] ?? 'badge-neutral' }}">{{ $row->status }}</span>
                         </td>
-                        <td class="text-ink-soft">{{ $row->notes ?: '-' }}</td>
+                        <td class="text-ink-soft">{{ ($row->duty_task ?? null) ?: ($row->notes ?: '-') }}@if (! empty($row->duty_task) && $row->notes)<span class="table-subtext block">{{ $row->notes }}</span>@endif</td>
                         <td>
                             @if (auth()->user()->isAdmin())
                                 <div class="flex items-center gap-3">

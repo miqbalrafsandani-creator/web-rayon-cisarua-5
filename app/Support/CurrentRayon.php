@@ -24,24 +24,8 @@ class CurrentRayon
         return $this->rayon?->id;
     }
 
-    public function resolveFor(User $user, mixed $selectedRayonId = null): ?Rayon
+    public function resolveFor(User $user): ?Rayon
     {
-        if ($user->isGlobalOperator()) {
-            $selected = null;
-
-            if ($selectedRayonId !== null && $selectedRayonId !== '' && is_numeric($selectedRayonId)) {
-                $selected = Rayon::query()
-                    ->whereKey((int) $selectedRayonId)
-                    ->where('is_active', true)
-                    ->first();
-            }
-
-            return $selected ?? Rayon::query()
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->first();
-        }
-
         $rayon = $user->rayon ?? $user->student?->rayon ?? $user->siswa?->rayon;
 
         return $rayon !== null && $rayon->is_active ? $rayon : null;

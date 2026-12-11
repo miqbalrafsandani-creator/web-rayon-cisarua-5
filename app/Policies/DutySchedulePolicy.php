@@ -22,7 +22,7 @@ class DutySchedulePolicy
 
     public function create(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function update(User $user, DutySchedule $dutySchedule): bool

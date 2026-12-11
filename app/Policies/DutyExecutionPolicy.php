@@ -12,7 +12,7 @@ class DutyExecutionPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function view(User $user, DutyExecution $dutyExecution): bool
@@ -26,7 +26,7 @@ class DutyExecutionPolicy
 
     public function create(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function update(User $user, DutyExecution $dutyExecution): bool

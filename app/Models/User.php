@@ -17,7 +17,7 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    public const ROLES = ['super_admin', 'central_admin', 'admin', 'student'];
+    public const ROLES = ['admin', 'student'];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -65,27 +65,12 @@ class User extends Authenticatable
         return $this->hasMany(Event::class, 'created_by');
     }
 
-    public function isSuperAdmin(): bool
-    {
-        return $this->role === 'super_admin';
-    }
-
-    public function isCentralAdmin(): bool
-    {
-        return $this->role === 'central_admin';
-    }
-
-    public function isGlobalOperator(): bool
-    {
-        return $this->isSuperAdmin() || $this->isCentralAdmin();
-    }
-
     public function hasKnownRole(): bool
     {
         return in_array($this->role, self::ROLES, true);
     }
 
-    public function isRayonAdmin(): bool
+    public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
@@ -93,15 +78,5 @@ class User extends Authenticatable
     public function isStudent(): bool
     {
         return $this->role === 'student';
-    }
-
-    public function canManageRayon(): bool
-    {
-        return $this->isRayonAdmin() || $this->isGlobalOperator();
-    }
-
-    public function isAdmin(): bool
-    {
-        return $this->canManageRayon();
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Support\CurrentRayon;
+use App\Support\XlsxWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,13 +27,13 @@ class StudentAttendanceController extends Controller
 
         $rayonId = $this->currentRayon()->id;
 
-        $personalId = $request->user()->canManageRayon() ? null : $request->user()->student?->id ?? $request->user()->siswa_id;
-        $recapPersonalId = $request->user()->canManageRayon() ? null : $personalId ?? -1;
+        $personalId = $request->user()->isAdmin() ? null : $request->user()->student?->id ?? $request->user()->siswa_id;
+        $recapPersonalId = $request->user()->isAdmin() ? null : $personalId ?? -1;
 
         $attendanceStudents = Student::query()
             ->forRayon($rayonId)
             ->with(['attendances' => fn ($query) => $query->whereDate('attendance_date', $attendanceDate)])
-            ->when(! $request->user()->canManageRayon(), fn ($query) => $query->whereKey($personalId ?? -1))
+            ->when(! $request->user()->isAdmin(), fn ($query) => $query->whereKey($personalId ?? -1))
             ->when($request->filled('att_search'), function ($query) use ($request) {
                 $search = $request->string('att_search')->toString();
                 $query->where(function ($query) use ($search) {
@@ -255,17 +256,14 @@ class StudentAttendanceController extends Controller
             }
         }
 
-        return response()->streamDownload(function () use ($rows) {
-            $output = fopen('php://output', 'w');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Tanggal', 'Nama Siswa', 'NIS', 'Kelas', 'Jurusan', 'Rombel', 'Kehadiran', 'Keterangan', 'Diinput Oleh']);
+        $content = XlsxWriter::content(
+            ['Tanggal', 'Nama Siswa', 'NIS', 'Kelas', 'Jurusan', 'Rombel', 'Kehadiran', 'Keterangan', 'Diinput Oleh'],
+            $rows,
+        );
 
-            foreach ($rows as $row) {
-                fputcsv($output, $row);
-            }
-
-            fclose($output);
-        }, 'kehadiran-'.$date->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(function () use ($content) {
+            fwrite(fopen('php://output', 'w'), $content);
+        }, 'kehadiran-'.$date->format('Y-m-d').'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public function edit(StudentAttendance $attendance): View
@@ -322,7 +320,7 @@ class StudentAttendanceController extends Controller
     {
         $rayon = app(CurrentRayon::class)->get();
 
-        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
 
         return $rayon;
     }

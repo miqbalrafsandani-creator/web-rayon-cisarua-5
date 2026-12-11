@@ -32,7 +32,7 @@
 @if (auth()->user()->isAdmin())
     <div class="panel mt-6 border-dashed border-brand-600/40 bg-brand-50/40 p-5 sm:p-6">
         <h2 class="card-title">Tambah Data Siswa Piket Toilet</h2>
-        <p class="card-subtitle mt-1">Cari dan pilih siswa dari Data Siswa, lalu isi keterangan bila perlu.</p>
+        <p class="card-subtitle mt-1">Cari dan pilih siswa dari Data Siswa, lalu pilih tugas piketnya.</p>
         @include('duties._student_form', ['action' => route('duties.toilet.student')])
     </div>
 @endif
@@ -112,7 +112,7 @@
                     <th>Jadwal Piket</th>
                     <th>Tanggal Piket</th>
                     <th>Status Pelaksanaan</th>
-                    <th>Keterangan</th>
+                    <th>Tugas Piket</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -121,6 +121,7 @@
                     @php
                         $execution = $duty->current_execution;
                         $status = $execution?->status ?? 'Belum Piket';
+                        $taskLabel = $duty->duty_task ?: $duty->notes;
                     @endphp
                     <tr>
                         <td class="text-muted">{{ $loop->iteration }}</td>
@@ -140,7 +141,7 @@
                         <td>
                             <span class="badge {{ $executionBadges[$status] ?? 'badge-neutral' }}">{{ $status }}</span>
                         </td>
-                        <td class="text-ink-soft">{{ $execution?->notes ?: ($duty->notes ?: '-') }}</td>
+                        <td class="text-ink-soft">{{ $taskLabel ?: ($execution?->notes ?: '-') }}@if ($taskLabel && $execution?->notes)<span class="table-subtext block">{{ $execution->notes }}</span>@endif</td>
                         <td>
                             @if (auth()->user()->isAdmin())
                                 <div class="flex items-center gap-3">
@@ -223,7 +224,7 @@
                             <p class="truncate font-semibold text-ink">{{ $duty->notes ?: $duty->members }}</p>
                             <p class="mt-0.5 truncate text-xs text-muted">
                                 {{ $duty->file_name }} &bull;
-                                {{ $duty->duty_date ? $duty->duty_date->translatedFormat('d M Y') : $duty->day }} &bull; {{ $duty->rombel }} &bull; {{ $duty->downloads_count ?? 0 }} unduhan
+                                {{ $duty->duty_date ? $duty->duty_date->translatedFormat('d M Y') : $duty->day }} &bull; {{ $duty->rombel }}
                             </p>
                         </div>
                     </div>

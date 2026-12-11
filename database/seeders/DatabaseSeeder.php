@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\DutySchedule;
 use App\Models\Event;
+use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -16,11 +17,14 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        $rayon = Rayon::query()->where('code', 'cisarua-5')->firstOrFail();
+
         $admin = User::updateOrCreate(
             ['email' => 'admin@gmail.com'],
             [
-                'name' => 'Admin Rayon',
+                'name' => 'Admin Rayon Cisarua 5',
                 'nis' => null,
+                'rayon_id' => $rayon->id,
                 'password' => Hash::make('admin12345'),
             ],
         );
@@ -31,12 +35,14 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Siswa Contoh',
                 'email' => 'siswa001@gmail.com',
+                'rayon_id' => $rayon->id,
                 'password' => Hash::make('siswa12345'),
             ],
         );
         $studentUser->forceFill(['role' => 'student'])->save();
 
         $studentData = [
+            'rayon_id' => $rayon->id,
             'user_id' => $studentUser->id,
             'full_name' => 'Siswa Contoh',
             'class_level' => 'XI',
@@ -68,11 +74,12 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($sampleStudents as $student) {
-            Student::updateOrCreate(['nis' => $student['nis']], $student);
+            Student::updateOrCreate(['nis' => $student['nis']], array_merge($student, ['rayon_id' => $rayon->id]));
         }
 
         $sampleDuties = [
             [
+                'rayon_id' => $rayon->id,
                 'student_id' => $sampleStudent->id,
                 'type' => 'rayon',
                 'day' => 'Senin',
@@ -84,6 +91,7 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'rayon_id' => $rayon->id,
                 'student_id' => $sampleStudent->id,
                 'type' => 'toilet',
                 'day' => 'Senin',
@@ -95,6 +103,7 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'rayon_id' => $rayon->id,
                 'student_id' => Student::where('nis', '12301003')->value('id'),
                 'type' => 'rayon',
                 'day' => now()->locale('id')->dayName,
@@ -123,6 +132,7 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Kegiatan kebersihan ruang rayon, penataan meja belajar, dan pengecekan inventaris bersama pembimbing rayon.',
                 'starts_at' => now()->addDays(3)->setTime(8, 0),
                 'ends_at' => now()->addDays(3)->setTime(11, 0),
+                'rayon_id' => $rayon->id,
                 'created_by' => $admin->id,
                 'is_published' => true,
             ],

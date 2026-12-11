@@ -57,11 +57,12 @@
                     </a>
                 @endauth
                 <a href="#fitur" class="btn btn-secondary px-5 py-3">Lihat Fitur</a>
+                <a href="#cara-penggunaan" class="btn btn-secondary px-5 py-3">Cara Penggunaannya</a>
             </div>
         </section>
 
-        <section id="fitur" class="border-t border-line bg-white">
-            <div class="mx-auto w-full max-w-6xl scroll-mt-8 px-5 py-14 sm:px-8 sm:py-16">
+        <section id="fitur" class="scroll-mt-24 border-t border-line bg-white">
+            <div class="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
                 <p class="eyebrow">Fitur utama</p>
                 <h2 class="mt-3 text-[28px] font-semibold tracking-tight text-ink">Satu platform, semua kebutuhan rayon</h2>
                 <p class="mt-2 max-w-2xl text-sm leading-relaxed text-muted sm:text-[15px]">
@@ -93,7 +94,7 @@
             </div>
         </section>
 
-        <section id="cara-penggunaan" class="mx-auto w-full max-w-6xl scroll-mt-8 px-5 py-14 sm:px-8 sm:py-16">
+        <section id="cara-penggunaan" class="mx-auto w-full max-w-6xl scroll-mt-24 px-5 py-14 sm:px-8 sm:py-16">
             <p class="eyebrow">Cara penggunaan</p>
             <h2 class="mt-3 text-[28px] font-semibold tracking-tight text-ink">Mulai dalam tiga langkah</h2>
 

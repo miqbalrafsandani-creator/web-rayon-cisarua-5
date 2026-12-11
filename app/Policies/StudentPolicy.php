@@ -23,7 +23,7 @@ class StudentPolicy
 
     public function create(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function update(User $user, Student $student): bool
@@ -38,11 +38,7 @@ class StudentPolicy
 
     public function manageStudentAccount(User $user, Student $student): bool
     {
-        if ($user->isGlobalOperator()) {
-            return true;
-        }
-
-        return $user->isRayonAdmin() && $student->rayon_id !== null && $student->rayon_id === $user->rayon_id;
+        return $user->isAdmin() && $student->rayon_id !== null && $student->rayon_id === $user->rayon_id;
     }
 
     public function restore(User $user, Student $student): bool

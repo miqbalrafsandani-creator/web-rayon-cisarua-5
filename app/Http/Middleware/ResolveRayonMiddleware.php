@@ -22,18 +22,13 @@ class ResolveRayonMiddleware
         }
 
         if (! $user->hasKnownRole()) {
-            abort(403, 'Role akun Anda tidak dikenali. Hubungi Super Admin.');
+            abort(403, 'Role akun Anda tidak dikenali. Hubungi pengelola teknis.');
         }
 
-        $selectedRayonId = $request->session()->get('active_rayon_id');
-        $rayon = $currentRayon->resolveFor($user, $selectedRayonId);
+        $rayon = $currentRayon->resolveFor($user);
 
         if ($rayon === null) {
-            abort(403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
-        }
-
-        if ($user->isGlobalOperator() && (int) $selectedRayonId !== $rayon->id) {
-            $request->session()->put('active_rayon_id', $rayon->id);
+            abort(403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
         }
 
         $currentRayon->set($rayon);

@@ -27,8 +27,13 @@
         </div>
     </div>
     <div>
-        <label class="field-label">Keterangan (opsional)</label>
-        <textarea name="notes" rows="3" placeholder="Informasi tambahan untuk jadwal piket ini..." class="field">{{ old('notes') }}</textarea>
+        <label class="field-label">Tugas Piket</label>
+        <select name="duty_task" required class="field">
+            <option value="" @selected(old('duty_task') === null)>Pilih tugas piket</option>
+            @foreach (\App\Models\DutySchedule::TASKS as $task)
+                <option value="{{ $task }}" @selected(old('duty_task') === $task)>{{ $task }}</option>
+            @endforeach
+        </select>
     </div>
     <div class="flex justify-end">
         <button class="btn btn-primary">

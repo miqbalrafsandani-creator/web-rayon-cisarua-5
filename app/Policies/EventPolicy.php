@@ -17,7 +17,7 @@ class EventPolicy
 
     public function view(User $user, Event $event): bool
     {
-        if ($user->canManageRayon()) {
+        if ($user->isAdmin()) {
             return $this->canAccessRayon($user, $event->rayon_id);
         }
 
@@ -29,7 +29,7 @@ class EventPolicy
 
     public function create(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function update(User $user, Event $event): bool

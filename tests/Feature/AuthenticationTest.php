@@ -95,8 +95,6 @@ class AuthenticationTest extends TestCase
 
     public function test_student_can_change_password_and_login_with_nis(): void
     {
-        $this->get('/register')->assertNotFound();
-
         $studentUser = User::factory()->create([
             'nis' => '556677',
             'role' => 'student',
@@ -127,21 +125,19 @@ class AuthenticationTest extends TestCase
         ])->assertRedirect('/dashboard');
     }
 
-    public function test_public_registration_post_is_disabled(): void
+    public function test_public_registration_requires_registered_nis(): void
     {
-        $this->post('/register', [
-            'name' => 'Siswa Baru',
+        $this->from('/register')->post('/register', [
             'nis' => '998877',
             'email' => 'rombel.salah@example.test',
-            'class_level' => 'X',
-            'rombel' => 'PPLG X-1',
-            'major' => 'PPLG',
+            'username' => 'rombel.salah',
             'password' => 'password123',
             'password_confirmation' => 'password123',
-        ])->assertNotFound();
+        ])->assertRedirect('/register')->assertSessionHasErrors('nis');
 
         $this->assertGuest();
         $this->assertDatabaseMissing('users', ['nis' => '998877']);
+        $this->assertDatabaseMissing('students', ['nis' => '998877']);
     }
 
     public function test_student_with_temporary_password_is_forced_to_change_it_and_disabled_account_cannot_login(): void
@@ -200,17 +196,29 @@ class AuthenticationTest extends TestCase
             ->assertSee('Buka Dashboard');
     }
 
-    public function test_central_admin_sees_account_menu_but_not_rayon_menu(): void
+    public function test_admin_has_no_account_menu_or_rayon_menu_and_legacy_central_admin_is_rejected(): void
     {
-        $centralAdmin = User::factory()->create([
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'rayon_id' => $this->defaultRayonId(),
+        ]);
+
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Kelola Akun')
+            ->assertDontSee('Kelola Rayon')
+            ->assertSee('Data Siswa');
+
+        $legacyCentralAdmin = User::factory()->create([
             'role' => 'central_admin',
             'rayon_id' => null,
         ]);
 
-        $this->actingAs($centralAdmin)->get('/dashboard')
-            ->assertOk()
-            ->assertSee('Kelola Akun')
-            ->assertDontSee('Kelola Rayon');
+        $this->assertFalse($legacyCentralAdmin->hasKnownRole());
+        $this->assertFalse($legacyCentralAdmin->isAdmin());
+
+        $this->actingAs($legacyCentralAdmin)->get('/dashboard')
+            ->assertForbidden();
     }
 
     public function test_root_shows_landing_page_for_guests_and_dashboard_button_when_authenticated(): void

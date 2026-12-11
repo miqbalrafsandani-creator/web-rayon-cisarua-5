@@ -10,7 +10,7 @@ class AdminMiddleware
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user()?->canManageRayon(), 403, 'Akses hanya untuk admin.');
+        abort_unless($request->user()?->isAdmin(), 403, 'Akses hanya untuk admin.');
 
         return $next($request);
     }

@@ -18,7 +18,7 @@ class EventController extends Controller
     {
         $events = Event::query()
             ->forRayon($this->currentRayon()->id)
-            ->when(! $request->user()?->canManageRayon(), fn ($query) => $query->where('is_published', true))
+            ->when(! $request->user()?->isAdmin(), fn ($query) => $query->where('is_published', true))
             ->latest('starts_at')
             ->paginate(10);
 
@@ -131,8 +131,6 @@ class EventController extends Controller
         abort_unless($request->user()->can('view', $event), 404);
         abort_unless($event->attachment_path && Storage::disk('local')->exists($event->attachment_path), 404);
 
-        $event->downloads()->firstOrCreate(['user_id' => $request->user()->id]);
-
         return Storage::disk('local')->download($event->attachment_path, $event->attachment_name ?? basename($event->attachment_path));
     }
 
@@ -146,7 +144,6 @@ class EventController extends Controller
         if ($event->attachment_path) {
             Storage::disk('local')->delete($event->attachment_path);
         }
-        $event->downloads()->delete();
         $event->delete();
 
         return to_route('events.index')->with('success', 'Event berhasil dihapus.');
@@ -156,7 +153,7 @@ class EventController extends Controller
     {
         $rayon = app(CurrentRayon::class)->get();
 
-        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
 
         return $rayon;
     }

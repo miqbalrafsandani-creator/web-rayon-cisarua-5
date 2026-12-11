@@ -10,16 +10,13 @@
         @csrf
         <div class="space-y-5">
             <div>
-                <label class="field-label">Judul</label>
-                <input name="title" value="{{ old('title') }}" required class="field" placeholder="Contoh: Jadwal Pelajaran Kelas XI-2">
+                <label class="field-label">Judul (opsional bila banyak file)</label>
+                <input name="title" value="{{ old('title') }}" class="field" placeholder="Contoh: Jadwal Pelajaran Semester Genap">
+                <p class="field-hint">Bila kosong, judul diambil dari nama file. Satu file dapat berisi jadwal seluruh rombel.</p>
             </div>
             <div>
-                <label class="field-label">Rombel</label>
-                <input name="rombel" value="{{ old('rombel') }}" required class="field" placeholder="Contoh: XI-2">
-            </div>
-            <div>
-                <label class="field-label">File jadwal dari Google Sheets (XLSX, XLS, CSV, ODS, PDF, DOC, DOCX)</label>
-                <input id="scheduleFile" data-upload-input type="file" name="file" accept=".xlsx,.xls,.csv,.ods,.pdf,.doc,.docx" required class="field-file">
+                <label class="field-label">File jadwal dari Google Sheets (Excel .xlsx / PDF .pdf, maks 10 MB)</label>
+                <input id="scheduleFile" data-upload-input type="file" name="files[]" accept=".xlsx,.pdf" multiple required class="field-file">
                 <button type="button" class="btn btn-secondary btn-sm mt-2 hidden" data-cancel-upload="scheduleFile">Batal</button>
             </div>
         </div>

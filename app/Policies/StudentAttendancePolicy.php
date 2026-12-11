@@ -12,7 +12,7 @@ class StudentAttendancePolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->canManageRayon() || $user->isStudent();
+        return $user->isAdmin() || $user->isStudent();
     }
 
     public function view(User $user, StudentAttendance $studentAttendance): bool
@@ -26,7 +26,7 @@ class StudentAttendancePolicy
 
     public function create(User $user): bool
     {
-        return $user->canManageRayon();
+        return $user->isAdmin();
     }
 
     public function update(User $user, StudentAttendance $studentAttendance): bool

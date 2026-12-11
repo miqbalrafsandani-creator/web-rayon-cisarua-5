@@ -29,6 +29,7 @@ class StudentDirectoryProfileTest extends TestCase
         $rayonB = Rayon::create(['name' => 'Rayon Coba B', 'code' => 'coba-b', 'is_active' => true]);
 
         $adminA = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonA->id]);
+        $adminB = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonB->id]);
         $centralAdmin = User::factory()->create(['role' => 'central_admin', 'rayon_id' => null]);
         $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
 
@@ -92,7 +93,7 @@ class StudentDirectoryProfileTest extends TestCase
             'is_active' => true,
         ]);
 
-        return compact('rayonA', 'rayonB', 'adminA', 'centralAdmin', 'superAdmin', 'viewer', 'peer', 'otherRayon');
+        return compact('rayonA', 'rayonB', 'adminA', 'adminB', 'centralAdmin', 'superAdmin', 'viewer', 'peer', 'otherRayon');
     }
 
     public function test_student_can_browse_same_rayon_directory_with_search_filter_and_pagination(): void
@@ -276,8 +277,8 @@ class StudentDirectoryProfileTest extends TestCase
             ->assertDontSee('>Hapus<', false);
 
         $this->actingAs($w['adminA'])->get('/profil-saya')->assertNotFound();
-        $this->actingAs($w['centralAdmin'])->get('/profil-saya')->assertNotFound();
-        $this->actingAs($w['superAdmin'])->get('/profil-saya')->assertNotFound();
+        $this->actingAs($w['centralAdmin'])->get('/profil-saya')->assertForbidden();
+        $this->actingAs($w['superAdmin'])->get('/profil-saya')->assertForbidden();
     }
 
     public function test_student_can_view_rayon_and_toilet_duty_pages_read_only(): void
@@ -464,6 +465,7 @@ class StudentDirectoryProfileTest extends TestCase
         $rayonA = Rayon::create(['name' => 'Rayon Rekap A', 'code' => 'rekap-a', 'is_active' => true]);
         $rayonB = Rayon::create(['name' => 'Rayon Rekap B', 'code' => 'rekap-b', 'is_active' => true]);
         $adminA = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonA->id]);
+        $adminB = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonB->id]);
         $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
 
         $monday = Carbon::parse('2026-12-07');
@@ -553,8 +555,7 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertSame($expectedA, $responseMonday->viewData('dutyRecap'));
 
-        $responseOther = $this->actingAs($superAdmin)
-            ->withSession(['active_rayon_id' => $rayonB->id])
+        $responseOther = $this->actingAs($adminB)
             ->get('/piket-rayon?date='.$wednesday->format('Y-m-d'))
             ->assertOk()
             ->assertDontSee('Siswa Rekap Satu');
@@ -563,6 +564,10 @@ class StudentDirectoryProfileTest extends TestCase
             ['total' => 1, 'Sudah Piket' => 1, 'Belum Piket' => 0, 'Izin' => 0],
             $responseOther->viewData('dutyRecap'),
         );
+
+        $this->actingAs($superAdmin)
+            ->get('/piket-rayon?date='.$wednesday->format('Y-m-d'))
+            ->assertForbidden();
     }
 
     public function test_admin_roles_manage_students_within_their_rayon_scope(): void
@@ -587,15 +592,7 @@ class StudentDirectoryProfileTest extends TestCase
             ->assertSee('Telepon')
             ->assertSee('0812-SECRET-A2');
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
-            ->get('/students')
-            ->assertOk()
-            ->assertSee('Teman Serayon A')
-            ->assertDontSee('Siswa Rayon B');
-
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+        $this->actingAs($w['adminA'])
             ->put("/students/{$peer->id}", [
                 'nis' => $peer->nis,
                 'full_name' => 'Teman Serayon A Revisi',
@@ -607,25 +604,33 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertDatabaseHas('students', ['id' => $peer->id, 'full_name' => 'Teman Serayon A Revisi']);
 
-        $this->actingAs($w['superAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+        $this->actingAs($w['adminB'])
             ->get('/students')
             ->assertOk()
             ->assertSee('Siswa Rayon B')
             ->assertDontSee('Teman Serayon A Revisi');
 
-        $this->actingAs($w['superAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+        $this->actingAs($w['adminB'])
             ->get("/students/{$peer->id}")
             ->assertNotFound();
 
-        $this->actingAs($w['superAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
-            ->get("/students/{$peer->id}")
-            ->assertOk();
+        $this->actingAs($w['adminB'])
+            ->put("/students/{$peer->id}", [
+                'nis' => $peer->nis,
+                'full_name' => 'Nama Manipulasi Lintas Rayon',
+                'class_level' => 'XI',
+                'rombel' => 'PPLG XI-1',
+                'major' => 'PPLG',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('students', ['id' => $peer->id, 'full_name' => 'Teman Serayon A Revisi']);
+
+        $this->actingAs($w['centralAdmin'])->get('/students')->assertForbidden();
+        $this->actingAs($w['superAdmin'])->get('/students')->assertForbidden();
     }
 
-    public function test_account_password_validation_create_update_and_kelola_akun(): void
+    public function test_account_password_validation_create_update_and_kelola_akun_removed(): void
     {
         $w = $this->makeWorld();
         $peer = $w['peer']['student'];
@@ -682,20 +687,39 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->assertDatabaseMissing('students', ['nis' => '800032']);
 
-        $this->actingAs($w['superAdmin'])
+        // Kelola Akun no longer exists: the old account endpoints are gone (404)
+        // and cannot be used to create or edit accounts.
+        $this->actingAs($w['adminA'])
+            ->post('/users', [
+                'role' => 'admin',
+                'email' => 'admin-baru@contoh.test',
+                'password' => 'password-admin-baru',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseMissing('users', ['email' => 'admin-baru@contoh.test']);
+        $this->assertNull($noAccount->fresh()->user_id);
+
+        $this->actingAs($w['adminA'])
+            ->post('/users', [
+                'role' => 'student',
+                'student_id' => $noAccount->id,
+                'email' => 'belum-ada@contoh.test',
+                'password' => 'password-siswa-baru',
+            ])
+            ->assertNotFound();
+
+        $this->assertNull($noAccount->fresh()->user_id);
+        $this->assertDatabaseMissing('users', ['email' => 'belum-ada@contoh.test']);
+
+        $this->actingAs($w['adminA'])
             ->put("/users/{$peerUser->id}", [
                 'name' => 'Teman Serayon A Terbarui',
                 'email' => 'teman-terbarui@contoh.test',
                 'username' => 'temanterbarui',
                 'nis' => $peerUser->nis,
             ])
-            ->assertRedirect(route('users.index'));
-
-        $peerUser->refresh();
-        $this->assertSame('Teman Serayon A Terbarui', $peerUser->name);
-        $this->assertSame('teman-terbarui@contoh.test', $peerUser->email);
-        $this->assertSame('temanterbarui', $peerUser->username);
-        $this->assertSame($oldHash, $peerUser->password);
+            ->assertNotFound();
 
         $this->actingAs($w['centralAdmin'])
             ->put("/users/{$peerUser->id}", [
@@ -706,7 +730,18 @@ class StudentDirectoryProfileTest extends TestCase
             ])
             ->assertNotFound();
 
-        $this->assertSame('Teman Serayon A Terbarui', $peerUser->fresh()->name);
+        $this->actingAs($w['superAdmin'])
+            ->put("/users/{$peerUser->id}", [
+                'name' => 'Tidak Berubah',
+                'email' => 'teman-terbarui@contoh.test',
+                'username' => 'temanterbarui',
+                'nis' => $peerUser->nis,
+            ])
+            ->assertNotFound();
+
+        $this->assertSame($peerUser->fresh()->name, $peerUser->name);
+        $this->assertNotSame('Tidak Berubah', $peerUser->fresh()->name);
+        $this->assertNotSame('Teman Serayon A Terbarui', $peerUser->fresh()->name);
     }
 
     public function test_student_can_view_teman_rayon_same_rayon_with_safe_fields(): void
@@ -793,15 +828,9 @@ class StudentDirectoryProfileTest extends TestCase
 
         $this->actingAs($w['adminA'])->get('/teman-rayon')->assertForbidden();
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
-            ->get('/teman-rayon')
-            ->assertForbidden();
+        $this->actingAs($w['centralAdmin'])->get('/teman-rayon')->assertForbidden();
 
-        $this->actingAs($w['superAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
-            ->get('/teman-rayon')
-            ->assertForbidden();
+        $this->actingAs($w['superAdmin'])->get('/teman-rayon')->assertForbidden();
 
         $this->actingAs($w['viewer']['user'])->post('/teman-rayon')->assertStatus(405);
     }
@@ -833,7 +862,7 @@ class StudentDirectoryProfileTest extends TestCase
             ->assertDontSee('0812-SECRET-A2');
     }
 
-    public function test_global_operator_duty_execution_writes_follow_current_rayon(): void
+    public function test_admin_duty_execution_writes_follow_own_rayon(): void
     {
         $w = $this->makeWorld();
 
@@ -858,22 +887,19 @@ class StudentDirectoryProfileTest extends TestCase
 
         $peerExecution = DutyExecution::query()->where('siswa_id', $w['peer']['student']->id)->firstOrFail();
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+        $this->actingAs($w['adminA'])
             ->put("/duty-executions/{$peerExecution->id}", ['status' => 'Izin'])
             ->assertRedirect();
 
         $this->assertDatabaseHas('duty_executions', ['id' => $peerExecution->id, 'status' => 'Izin']);
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+        $this->actingAs($w['adminA'])
             ->put("/duty-executions/{$otherExecution->id}", ['status' => 'Izin'])
             ->assertNotFound();
 
         $this->assertDatabaseHas('duty_executions', ['id' => $otherExecution->id, 'status' => 'Sudah Piket']);
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+        $this->actingAs($w['adminA'])
             ->delete("/duty-executions/{$otherExecution->id}")
             ->assertNotFound();
 
@@ -881,8 +907,7 @@ class StudentDirectoryProfileTest extends TestCase
 
         $futureDate = Carbon::now()->startOfWeek(Carbon::MONDAY)->addWeek()->toDateString();
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonA']->id])
+        $this->actingAs($w['adminA'])
             ->post('/duty-executions', [
                 'duty_schedule_id' => $otherSchedule->id,
                 'student_id' => $w['peer']['student']->id,
@@ -896,12 +921,17 @@ class StudentDirectoryProfileTest extends TestCase
             'execution_date' => $futureDate,
         ]);
 
-        $this->actingAs($w['centralAdmin'])
-            ->withSession(['active_rayon_id' => $w['rayonB']->id])
+        $this->actingAs($w['adminB'])
             ->put("/duty-executions/{$otherExecution->id}", ['status' => 'Izin'])
             ->assertRedirect();
 
         $this->assertDatabaseHas('duty_executions', ['id' => $otherExecution->id, 'status' => 'Izin']);
+
+        $this->actingAs($w['centralAdmin'])
+            ->put("/duty-executions/{$peerExecution->id}", ['status' => 'Sudah Piket'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('duty_executions', ['id' => $peerExecution->id, 'status' => 'Izin']);
     }
 
     public function test_student_duty_history_shows_only_own_executions(): void

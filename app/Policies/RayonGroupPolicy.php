@@ -9,10 +9,6 @@ class RayonGroupPolicy
 {
     public function viewGroup(User $user, RayonGroup $rayonGroup): bool
     {
-        if ($user->isGlobalOperator()) {
-            return true;
-        }
-
-        return $user->isRayonAdmin() && $user->rayon?->rayon_group_id === $rayonGroup->id;
+        return $user->isAdmin() && $user->rayon?->rayon_group_id === $rayonGroup->id;
     }
 }

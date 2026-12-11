@@ -124,7 +124,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <a href="{{ route('attendances.export', request()->only(['att_date', 'att_search', 'att_class_level', 'att_major', 'att_rombel', 'att_category'])) }}" class="btn btn-secondary">
                         <i data-lucide="download" class="h-4 w-4"></i>
-                        Export CSV
+                        Export Excel
                     </a>
                     <button type="button" onclick="window.print()" class="btn btn-secondary">
                         <i data-lucide="printer" class="h-4 w-4"></i>

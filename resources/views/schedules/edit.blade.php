@@ -4,7 +4,7 @@
 <div class="mx-auto max-w-2xl">
     <p class="eyebrow">Jadwal Pelajaran</p>
     <h1 class="page-title mt-1">Edit Jadwal Pelajaran</h1>
-    <p class="page-subtitle">Perbarui judul, rombel, atau file jadwal.</p>
+    <p class="page-subtitle">Perbarui judul atau file jadwal.</p>
 
     <div class="panel panel-pad mt-6">
         <form method="POST" action="{{ route('schedules.update', $schedule) }}" enctype="multipart/form-data">
@@ -16,16 +16,13 @@
                     <input name="title" value="{{ old('title', $schedule->title) }}" required class="field">
                 </div>
                 <div>
-                    <label class="field-label">Rombel</label>
-                    <input name="rombel" value="{{ old('rombel', $schedule->rombel) }}" required class="field">
-                </div>
-                <div>
-                    <label class="field-label">Ganti File (opsional)</label>
-                    <input id="scheduleFile" data-upload-input type="file" name="file" accept=".xlsx,.xls,.csv,.ods,.pdf,.doc,.docx" class="field-file">
+                    <label class="field-label">Ganti File (opsional, Excel .xlsx / PDF .pdf)</label>
+                    <input id="scheduleFile" data-upload-input type="file" name="file" accept=".xlsx,.pdf" class="field-file">
                     <button type="button" class="btn btn-secondary btn-sm mt-2 hidden" data-cancel-upload="scheduleFile">Batal</button>
                     @if ($schedule->file_name)
                         <p class="field-hint">
                             File saat ini: {{ $schedule->file_name }}
+                            <a href="{{ route('schedules.preview', $schedule) }}" class="link-primary ml-1">Lihat</a>
                             <a href="{{ route('schedules.download', $schedule) }}" class="link-primary ml-1">Unduh</a>
                         </p>
                     @endif

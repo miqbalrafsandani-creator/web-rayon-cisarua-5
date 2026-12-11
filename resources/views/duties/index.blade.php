@@ -40,8 +40,8 @@
             </div>
             <p class="mt-1 text-[13px] text-muted">{{ $duty->rombel }}</p>
             <p class="mt-3 text-sm whitespace-pre-line text-ink">{{ $duty->members }}</p>
-            @if ($duty->notes)
-                <p class="mt-2 text-[13px] text-muted">{{ $duty->notes }}</p>
+            @if ($duty->duty_task || $duty->notes)
+                <p class="mt-2 text-[13px] text-muted">Tugas Piket: {{ $duty->duty_task ?: $duty->notes }}</p>
             @endif
             <div class="mt-4 flex items-center gap-4 border-t border-line pt-4 text-sm font-medium">
                 @if ($duty->file_path)
@@ -49,7 +49,7 @@
                         <i data-lucide="download" class="h-4 w-4"></i>
                         Unduh file
                     </a>
-                    <span class="text-[13px] text-muted">{{ $duty->downloads_count ?? 0 }} unduhan</span>
+                    
                 @endif
                 @if (auth()->user()->isAdmin())
                     <span class="ml-auto flex items-center gap-4">

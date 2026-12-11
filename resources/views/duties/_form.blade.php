@@ -24,8 +24,13 @@
         <textarea name="members" required rows="3" class="field">{{ old('members', $duty->members ?? '') }}</textarea>
     </div>
     <div>
-        <label class="field-label">Keterangan (opsional)</label>
-        <textarea name="notes" rows="3" class="field" placeholder="Contoh: Bersih ruang rayon">{{ old('notes', $duty->notes ?? '') }}</textarea>
+        <label class="field-label">Tugas Piket</label>
+        <select name="duty_task" class="field">
+            <option value="">Pilih tugas piket</option>
+            @foreach (\App\Models\DutySchedule::TASKS as $task)
+                <option value="{{ $task }}" @selected(old('duty_task', $duty->duty_task ?? (isset($duty) && in_array($duty->notes, \App\Models\DutySchedule::TASKS, true) ? $duty->notes : null)) === $task)>{{ $task }}</option>
+            @endforeach
+        </select>
     </div>
     <label class="flex items-center gap-2.5 text-sm text-ink">
         <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $duty->is_active ?? true)) class="h-4 w-4 rounded border-line accent-brand-700">

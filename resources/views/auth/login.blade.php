@@ -54,6 +54,13 @@
                 <p class="mt-1.5 text-sm text-muted">Masuk dengan akun yang terdaftar.</p>
             </div>
 
+            @if (session('success'))
+                <div class="mt-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                    <i data-lucide="circle-check" class="mt-0.5 h-4 w-4 shrink-0"></i>
+                    <p>{{ session('success') }}</p>
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="mt-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     <i data-lucide="circle-alert" class="mt-0.5 h-4 w-4 shrink-0"></i>
@@ -94,7 +101,12 @@
                 </button>
             </form>
 
-            <p class="mt-5 text-center text-xs text-muted">Akun siswa dibuat oleh admin rayon. Hubungi admin jika belum memiliki akun.</p>
+            <p class="mt-5 text-center text-sm text-muted">
+                Belum memiliki akun?
+                <a href="{{ route('register') }}" class="link-primary">Daftar sebagai Siswa</a>
+                <span class="mx-1 text-line">|</span>
+                <a href="{{ route('register.admin') }}" class="link-primary">Daftar sebagai Admin</a>
+            </p>
             <p class="mt-3 text-center text-xs">
                 <a href="{{ route('landing') }}" class="link-primary">Kenali RAYONKU</a>
             </p>

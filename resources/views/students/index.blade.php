@@ -16,7 +16,7 @@
     <div>
         <p class="eyebrow">Data Master</p>
         <h1 class="page-title mt-1">Data Siswa</h1>
-        <p class="page-subtitle">{{ auth()->user()->canManageRayon() ? 'Kelola data siswa' : 'Daftar siswa' }} {{ app(\App\Support\CurrentRayon::class)->get()?->name ?? 'rayon aktif' }}.</p>
+        <p class="page-subtitle">{{ auth()->user()->isAdmin() ? 'Kelola data siswa' : 'Daftar siswa' }} {{ app(\App\Support\CurrentRayon::class)->get()?->name ?? 'rayon aktif' }}.</p>
     </div>
     @can('create', \App\Models\Student::class)
         <a href="{{ route('students.create') }}" class="btn btn-primary">

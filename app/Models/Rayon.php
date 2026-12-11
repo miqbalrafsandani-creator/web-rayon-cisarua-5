@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'code', 'description', 'is_active', 'rayon_group_id'])]
 class Rayon extends Model
@@ -32,6 +33,11 @@ class Rayon extends Model
         return $this->hasMany(User::class);
     }
 
+    public function admin(): HasOne
+    {
+        return $this->hasOne(User::class)->where('role', 'admin');
+    }
+
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);
@@ -45,5 +51,10 @@ class Rayon extends Model
     public function dutySchedules(): HasMany
     {
         return $this->hasMany(DutySchedule::class);
+    }
+
+    public function cashTransactions(): HasMany
+    {
+        return $this->hasMany(CashTransaction::class);
     }
 }

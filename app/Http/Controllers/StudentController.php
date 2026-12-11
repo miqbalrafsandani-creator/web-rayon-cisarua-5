@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DutySchedule;
 use App\Models\Rayon;
 use App\Models\Student;
 use App\Models\User;
@@ -10,9 +11,11 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class StudentController extends Controller
@@ -161,7 +164,7 @@ class StudentController extends Controller
 
         $ownStudentId = $request->user()->student?->id ?? $request->user()->siswa_id;
         $isOwnProfile = $ownStudentId !== null && $ownStudentId === $student->id;
-        $canManageStudents = $request->user()->canManageRayon();
+        $canManageStudents = $request->user()->isAdmin();
 
         return view('students.show', compact('student', 'attendanceRecap', 'attendanceTotal', 'attendancePercent', 'recentAttendances', 'isOwnProfile', 'canManageStudents'));
     }
@@ -192,9 +195,84 @@ class StudentController extends Controller
     {
         abort_unless(auth()->user()->can('delete', $student), 404);
 
-        $student->delete();
+        DB::transaction(function () use ($student) {
+            $lockedStudent = Student::query()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+
+            $linkedAccount = $this->linkedStudentAccountForDeletion($lockedStudent);
+
+            $linkedDutyIds = DutySchedule::query()
+                ->where('student_id', $lockedStudent->id)
+                ->whereNull('file_path')
+                ->pluck('id');
+
+            $legacyDutyIds = DutySchedule::query()
+                ->where('rayon_id', $lockedStudent->rayon_id)
+                ->whereNull('student_id')
+                ->whereNull('file_path')
+                ->where('rombel', $lockedStudent->rombel)
+                ->where('members', $lockedStudent->full_name)
+                ->pluck('id');
+
+            $dutyIds = $linkedDutyIds->merge($legacyDutyIds)->unique()->values();
+
+            if ($dutyIds->isNotEmpty()) {
+                DutySchedule::query()->whereIn('id', $dutyIds)->delete();
+            }
+
+            $lockedStudent->delete();
+
+            $linkedAccount?->delete();
+        });
 
         return to_route('students.index')->with('success', 'Data siswa berhasil dihapus.');
+    }
+
+    private function linkedStudentAccountForDeletion(Student $student): ?User
+    {
+        $linkedAccountIds = User::query()
+            ->where('siswa_id', $student->id)
+            ->pluck('id')
+            ->merge($student->user_id !== null ? [$student->user_id] : [])
+            ->unique()
+            ->values();
+
+        if ($linkedAccountIds->count() > 1) {
+            throw ValidationException::withMessages([
+                'akun' => 'Data siswa tidak dapat dihapus karena relasi akun login siswa tidak konsisten. Periksa kembali relasi akun siswa tersebut.',
+            ]);
+        }
+
+        if ($linkedAccountIds->isEmpty()) {
+            return null;
+        }
+
+        $account = User::query()->whereKey($linkedAccountIds->first())->lockForUpdate()->firstOrFail();
+
+        if (! $account->isStudent()) {
+            throw ValidationException::withMessages([
+                'akun' => 'Data siswa tidak dapat dihapus karena akun yang terhubung memiliki role selain Siswa. Periksa kembali relasi akun siswa tersebut.',
+            ]);
+        }
+
+        if ($account->siswa_id !== null && (int) $account->siswa_id !== $student->id) {
+            throw ValidationException::withMessages([
+                'akun' => 'Data siswa tidak dapat dihapus karena akun login yang terhubung menunjuk ke data siswa lain. Periksa kembali relasi akun siswa tersebut.',
+            ]);
+        }
+
+        if (Student::query()->where('user_id', $account->id)->whereKeyNot($student->id)->exists()) {
+            throw ValidationException::withMessages([
+                'akun' => 'Data siswa tidak dapat dihapus karena akun login yang terhubung juga tertaut ke data siswa lain. Periksa kembali relasi akun siswa tersebut.',
+            ]);
+        }
+
+        if ($account->uploadedSchedules()->exists() || $account->createdEvents()->exists()) {
+            throw ValidationException::withMessages([
+                'akun' => 'Data siswa tidak dapat dihapus karena akun login yang terhubung masih memiliki data jadwal atau kegiatan yang tersimpan. Hapus atau pindahkan data tersebut terlebih dahulu.',
+            ]);
+        }
+
+        return $account;
     }
 
     private function rules(Request $request, ?Student $student = null): array
@@ -288,23 +366,18 @@ class StudentController extends Controller
 
     public function generateAccounts(Request $request): RedirectResponse
     {
-        $isGlobalOperator = $request->user()->isGlobalOperator();
         $rayonId = $this->currentRayon()->id;
 
         $data = $request->validate([
             'student_ids' => ['required', 'array', 'min:1'],
-            'student_ids.*' => $isGlobalOperator
-                ? ['required', 'integer', 'exists:students,id']
-                : ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
+            'student_ids.*' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
         ]);
 
         $created = [];
         $skipped = 0;
 
         foreach (array_unique($data['student_ids']) as $studentId) {
-            $student = $isGlobalOperator
-                ? Student::findOrFail($studentId)
-                : Student::query()->forRayon($rayonId)->findOrFail($studentId);
+            $student = Student::query()->forRayon($rayonId)->findOrFail($studentId);
 
             abort_unless($request->user()->can('manageStudentAccount', $student), 404);
             $credentials = $this->generateAccountFor($student);
@@ -378,7 +451,7 @@ class StudentController extends Controller
     {
         $rayon = app(CurrentRayon::class)->get();
 
-        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
 
         return $rayon;
     }

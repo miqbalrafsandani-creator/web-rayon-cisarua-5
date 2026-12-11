@@ -3,7 +3,6 @@
 namespace App\Policies\Concerns;
 
 use App\Models\User;
-use App\Support\CurrentRayon;
 
 trait ChecksRayonAccess
 {
@@ -13,11 +12,7 @@ trait ChecksRayonAccess
             return false;
         }
 
-        if ($user->isGlobalOperator()) {
-            return app(CurrentRayon::class)->id() === $recordRayonId;
-        }
-
-        return $user->isRayonAdmin() && $user->rayon_id === $recordRayonId;
+        return $user->isAdmin() && $user->rayon_id === $recordRayonId;
     }
 
     protected function assignedRayonId(User $user): ?int
@@ -31,7 +26,7 @@ trait ChecksRayonAccess
             return false;
         }
 
-        if ($user->canManageRayon()) {
+        if ($user->isAdmin()) {
             return $this->canAccessRayon($user, $recordRayonId);
         }
 

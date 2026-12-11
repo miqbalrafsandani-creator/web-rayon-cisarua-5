@@ -11,9 +11,11 @@ use App\Models\Student;
 use App\Models\StudentAttendance;
 use App\Models\User;
 use App\Support\CurrentRayon;
+use App\Support\XlsxWriter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -328,7 +330,7 @@ class ModuleAccessTest extends TestCase
             'student_id' => $andi->id,
             'day' => 'Senin',
             'execution_status' => 'Sudah Piket',
-            'notes' => 'Piket pagi',
+            'duty_task' => 'Pel',
         ])->assertRedirect('/piket-toilet?date='.$this->occurrenceDate('Senin'));
 
         $duty = DutySchedule::where('type', 'toilet')->firstOrFail();
@@ -346,8 +348,8 @@ class ModuleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Andi Pratama')
             ->assertSee('910001')
-            ->assertSee('Piket pagi')
-            ->assertSee('Keterangan (opsional)')
+            ->assertSee('Pel')
+            ->assertSee('Tugas Piket')
             ->assertSee('data-student-search', false)
             ->assertSee('name="student_id"', false)
             ->assertSee('Edit')
@@ -357,7 +359,7 @@ class ModuleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Edit Data Siswa Piket Toilet')
             ->assertSee('Andi Pratama')
-            ->assertSee('Piket pagi')
+            ->assertSee('Pel')
             ->assertDontSee('>Rombel<', false);
 
         $html = $editPage->getContent();
@@ -371,7 +373,7 @@ class ModuleAccessTest extends TestCase
         $this->actingAs($admin)->put("/duties/{$duty->id}", [
             'student_id' => $rina->id,
             'day' => 'Selasa',
-            'notes' => 'Piket siang',
+            'duty_task' => 'Sapu',
             'is_active' => '1',
         ])->assertRedirect('/piket-toilet?date='.$this->occurrenceDate('Selasa'));
 
@@ -381,7 +383,7 @@ class ModuleAccessTest extends TestCase
             'day' => 'Selasa',
             'members' => 'Rina Lestari',
             'rombel' => 'DKV XI-2',
-            'notes' => 'Piket siang',
+            'duty_task' => 'Sapu',
         ]);
 
         $this->actingAs($admin)->delete("/duties/{$duty->id}")->assertRedirect('/piket-toilet?date='.$this->occurrenceDate('Selasa'));
@@ -683,11 +685,13 @@ class ModuleAccessTest extends TestCase
             'is_published' => '1',
         ])->assertRedirect('/events');
 
-        $csvFile = UploadedFile::fake()->createWithContent('jadwal-xi-2.csv', "Hari,Jam,Mata Pelajaran\nSenin,07:00,Pemrograman Web\n");
+        $xlsxFile = UploadedFile::fake()->createWithContent('jadwal.xlsx', XlsxWriter::content(
+            ['Hari', 'Jam', 'Mata Pelajaran'],
+            [['Senin', '07:00', 'Pemrograman Web']],
+        ));
         $this->actingAs($admin)->post('/schedules', [
-            'rombel' => 'XI-2',
             'title' => 'Jadwal XI-2 Sheets',
-            'file' => $csvFile,
+            'file' => $xlsxFile,
         ])->assertRedirect('/schedules');
 
         $csvSchedule = Schedule::where('title', 'Jadwal XI-2 Sheets')->firstOrFail();
@@ -696,11 +700,17 @@ class ModuleAccessTest extends TestCase
             ->get('/schedules')
             ->assertOk()
             ->assertSee('Unduh')
+            ->assertSee('Lihat')
             ->assertDontSee('Buka');
 
         $this->actingAs($studentUser)
             ->get("/schedules/{$csvSchedule->id}/download")
             ->assertOk();
+
+        $this->actingAs($studentUser)
+            ->get("/schedules/{$csvSchedule->id}/preview")
+            ->assertOk()
+            ->assertSee('Pemrograman Web');
 
         $this->actingAs($admin)
             ->get("/schedules/{$csvSchedule->id}/edit")
@@ -709,7 +719,6 @@ class ModuleAccessTest extends TestCase
 
         $this->actingAs($admin)
             ->put("/schedules/{$csvSchedule->id}", [
-                'rombel' => 'XI-2',
                 'title' => 'Jadwal XI-2 Updated',
             ])->assertRedirect('/schedules');
 
@@ -721,7 +730,7 @@ class ModuleAccessTest extends TestCase
             ->assertOk();
     }
 
-    public function test_downloading_schedule_is_recorded_once_per_user_and_shown_in_list(): void
+    public function test_downloading_schedule_succeeds_without_recording_download(): void
     {
         Storage::fake('local');
 
@@ -739,32 +748,31 @@ class ModuleAccessTest extends TestCase
             'uploaded_by' => $admin->id,
         ]);
 
+        $this->assertFalse(Schema::hasTable('downloads'));
+
         $this->get("/schedules/{$schedule->id}/download")->assertRedirect('/login');
-        $this->assertDatabaseCount('downloads', 0);
+
+        $download = $this->actingAs($studentUser)->get("/schedules/{$schedule->id}/download")->assertOk();
+        $this->assertStringContainsString('jadwal.pdf', (string) $download->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('isi jadwal', $download->streamedContent());
 
         $this->actingAs($studentUser)->get("/schedules/{$schedule->id}/download")->assertOk();
-        $this->actingAs($studentUser)->get("/schedules/{$schedule->id}/download")->assertOk();
-
-        $this->assertDatabaseCount('downloads', 1);
-        $this->assertDatabaseHas('downloads', [
-            'user_id' => $studentUser->id,
-            'downloadable_type' => Schedule::class,
-            'downloadable_id' => $schedule->id,
-        ]);
 
         $this->actingAs($admin)
             ->get("/schedules/{$schedule->id}/download")
             ->assertOk();
 
-        $this->assertDatabaseCount('downloads', 2);
+        $this->assertFalse(Schema::hasTable('downloads'));
 
         $this->actingAs($studentUser)
             ->get('/schedules')
             ->assertOk()
-            ->assertSee('2 unduhan');
+            ->assertSee('Jadwal Semester Genap')
+            ->assertDontSee('2 unduhan')
+            ->assertDontSee('1 unduhan');
     }
 
-    public function test_downloading_duty_file_is_recorded_once_per_user_and_shown_in_list(): void
+    public function test_downloading_duty_file_succeeds_without_recording_download(): void
     {
         Storage::fake('local');
 
@@ -783,25 +791,25 @@ class ModuleAccessTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->actingAs($studentUser)->get("/duties/{$duty->id}/download")->assertOk();
+        $this->assertFalse(Schema::hasTable('downloads'));
+
+        $download = $this->actingAs($studentUser)->get("/duties/{$duty->id}/download")->assertOk();
+        $this->assertStringContainsString('piket.xlsx', (string) $download->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('isi piket', $download->streamedContent());
+
         $this->actingAs($studentUser)->get("/duties/{$duty->id}/download")->assertOk();
 
-        $this->assertDatabaseCount('downloads', 1);
-        $this->assertDatabaseHas('downloads', [
-            'user_id' => $studentUser->id,
-            'downloadable_type' => DutySchedule::class,
-            'downloadable_id' => $duty->id,
-        ]);
+        $this->assertFalse(Schema::hasTable('downloads'));
 
         $this->actingAs($studentUser)
             ->get('/piket-rayon')
             ->assertOk()
-            ->assertSee('1 unduhan');
+            ->assertDontSee('1 unduhan');
 
         $this->actingAs($studentUser)
             ->get('/duties')
             ->assertOk()
-            ->assertSee('1 unduhan');
+            ->assertDontSee('1 unduhan');
     }
 
     public function test_admin_can_record_attendance_with_recap_and_unfilled_students(): void
@@ -1715,10 +1723,9 @@ class ModuleAccessTest extends TestCase
         $rayon = $this->defaultRayon();
         $admin = $this->makeAdmin();
 
-        $this->assertTrue($admin->isRayonAdmin());
-        $this->assertFalse($admin->isSuperAdmin());
-        $this->assertTrue($admin->canManageRayon());
         $this->assertTrue($admin->isAdmin());
+        $this->assertFalse($admin->isStudent());
+        $this->assertTrue($admin->hasKnownRole());
 
         $this->actingAs($admin)->get('/dashboard')->assertOk();
 
@@ -1742,7 +1749,7 @@ class ModuleAccessTest extends TestCase
         $this->assertSame($rayon->id, app(CurrentRayon::class)->id());
     }
 
-    public function test_super_admin_selects_active_rayon_via_session(): void
+    public function test_users_resolve_only_own_rayon_regardless_of_session_active_rayon(): void
     {
         $defaultRayon = $this->defaultRayon();
         $rayonB = Rayon::create([
@@ -1750,51 +1757,53 @@ class ModuleAccessTest extends TestCase
             'code' => 'rayon-b',
             'is_active' => true,
         ]);
-        $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
+        $admin = $this->makeAdmin();
+        $adminB = User::factory()->create(['role' => 'admin', 'rayon_id' => $rayonB->id]);
+        $studentUser = $this->makeStudent();
 
-        $this->assertTrue($superAdmin->isSuperAdmin());
-        $this->assertTrue($superAdmin->canManageRayon());
-        $this->assertTrue($superAdmin->isAdmin());
+        $this->assertTrue($admin->isAdmin());
+        $this->assertTrue($admin->hasKnownRole());
+        $this->assertTrue($studentUser->isStudent());
+        $this->assertTrue($studentUser->hasKnownRole());
 
-        $this->actingAs($superAdmin)
+        // Session active_rayon_id is ignored: admin stays on own rayon.
+        $this->actingAs($admin)
+            ->withSession(['active_rayon_id' => $rayonB->id])
             ->get('/dashboard')
             ->assertOk()
-            ->assertSessionHas('active_rayon_id', $defaultRayon->id);
+            ->assertSee($defaultRayon->name)
+            ->assertDontSee($rayonB->name);
 
         $this->assertSame($defaultRayon->id, app(CurrentRayon::class)->id());
 
-        $this->actingAs($superAdmin)
-            ->post(route('rayon.switch'), ['rayon_id' => $rayonB->id])
-            ->assertRedirect()
-            ->assertSessionHas('active_rayon_id', $rayonB->id);
-
-        $this->actingAs($superAdmin)->get('/dashboard')->assertOk();
+        // Admin of rayon B stays on rayon B even if session points elsewhere.
+        $this->actingAs($adminB)
+            ->withSession(['active_rayon_id' => $defaultRayon->id])
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee($rayonB->name)
+            ->assertDontSee($defaultRayon->name);
 
         $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
 
-        $this->actingAs($superAdmin)
-            ->post(route('rayon.switch'), ['rayon_id' => 999999])
-            ->assertSessionHasErrors('rayon_id');
-
-        $this->actingAs($this->makeAdmin())
-            ->post(route('rayon.switch'), ['rayon_id' => $rayonB->id])
-            ->assertForbidden();
-
-        $inactiveRayon = Rayon::create([
-            'name' => 'Rayon Nonaktif',
-            'code' => 'super-nonaktif',
-            'is_active' => false,
-        ]);
-
-        $firstActiveId = Rayon::query()->where('is_active', true)->orderBy('id')->value('id');
-
-        $this->actingAs($superAdmin)
-            ->withSession(['active_rayon_id' => $inactiveRayon->id])
+        // Student likewise resolves only own rayon regardless of session.
+        $this->actingAs($studentUser)
+            ->withSession(['active_rayon_id' => $rayonB->id])
             ->get('/dashboard')
             ->assertOk()
-            ->assertSessionHas('active_rayon_id', $firstActiveId);
+            ->assertSee($defaultRayon->name)
+            ->assertDontSee($rayonB->name);
 
-        $this->assertSame($firstActiveId, app(CurrentRayon::class)->id());
+        $this->assertSame($defaultRayon->id, app(CurrentRayon::class)->id());
+
+        // Legacy super_admin role is no longer recognised and is rejected.
+        $legacySuperAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
+
+        $this->assertFalse($legacySuperAdmin->hasKnownRole());
+        $this->assertFalse($legacySuperAdmin->isAdmin());
+        $this->assertFalse($legacySuperAdmin->isStudent());
+
+        $this->actingAs($legacySuperAdmin)->get('/dashboard')->assertForbidden();
     }
 
     public function test_current_rayon_scoped_binding_does_not_leak_between_requests(): void
@@ -1823,10 +1832,9 @@ class ModuleAccessTest extends TestCase
 
         $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
 
-        $superAdmin = User::factory()->create(['role' => 'super_admin', 'rayon_id' => null]);
-
-        $this->actingAs($superAdmin)
-            ->withSession(['active_rayon_id' => $rayonB->id])
+        // Session active_rayon_id is ignored; adminB still resolves own rayon.
+        $this->actingAs($adminB)
+            ->withSession(['active_rayon_id' => $rayonA->id])
             ->get('/dashboard')
             ->assertOk();
 
@@ -1836,7 +1844,7 @@ class ModuleAccessTest extends TestCase
 
         $this->assertNull(app(CurrentRayon::class)->id());
 
-        $this->actingAs($superAdmin)->get('/dashboard')->assertOk();
+        $this->actingAs($adminB)->get('/dashboard')->assertOk();
 
         $this->assertSame($rayonB->id, app(CurrentRayon::class)->id());
     }
@@ -1878,7 +1886,7 @@ class ModuleAccessTest extends TestCase
             ->assertSee($admin->name);
     }
 
-    public function test_admin_can_export_attendance_and_history_csv(): void
+    public function test_admin_can_export_attendance_and_history_excel(): void
     {
         Storage::fake('local');
 
@@ -2033,7 +2041,7 @@ class ModuleAccessTest extends TestCase
             ->assertSessionHasErrors('password');
     }
 
-    public function test_event_attachment_download_is_recorded(): void
+    public function test_event_attachment_download_succeeds_without_recording_download(): void
     {
         Storage::fake('local');
 
@@ -2053,14 +2061,22 @@ class ModuleAccessTest extends TestCase
             'is_published' => true,
         ]);
 
+        $this->assertFalse(Schema::hasTable('downloads'));
+
+        $download = $this->actingAs($studentUser)
+            ->get("/events/{$event->id}/attachment")
+            ->assertOk();
+        $this->assertStringContainsString('rundown.pdf', (string) $download->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('isi rundown', $download->streamedContent());
+
         $this->actingAs($studentUser)
             ->get("/events/{$event->id}/attachment")
             ->assertOk();
 
-        $this->assertDatabaseHas('downloads', [
-            'user_id' => $studentUser->id,
-            'downloadable_type' => Event::class,
-            'downloadable_id' => $event->id,
-        ]);
+        $this->actingAs($admin)
+            ->get("/events/{$event->id}/attachment")
+            ->assertOk();
+
+        $this->assertFalse(Schema::hasTable('downloads'));
     }
 }

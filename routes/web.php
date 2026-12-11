@@ -1,16 +1,14 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashTransactionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DutyExecutionController;
 use App\Http\Controllers\DutyScheduleController;
 use App\Http\Controllers\EventController;
-use App\Http\Controllers\RayonController;
-use App\Http\Controllers\RayonSwitchController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\StudentAttendanceController;
 use App\Http\Controllers\StudentController;
-use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -19,18 +17,13 @@ Route::view('/tentang', 'welcome')->name('landing');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
     Route::post('/login', [AuthController::class, 'store'])->middleware('throttle:login')->name('login.store');
+    Route::get('/register', [AuthController::class, 'createRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'storeRegister'])->middleware('throttle:register')->name('register.store');
+    Route::get('/register/admin', [AuthController::class, 'createAdminRegister'])->name('register.admin');
+    Route::post('/register/admin', [AuthController::class, 'storeAdminRegister'])->middleware('throttle:register')->name('register.admin.store');
 });
 
 Route::post('/logout', [AuthController::class, 'destroy'])->middleware('auth')->name('logout');
-
-Route::middleware(['auth', 'mustChangePassword', 'superAdmin'])->group(function () {
-    Route::resource('rayons', RayonController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::post('/users/{user}/assign-rayon', [UserController::class, 'assignRayon'])->name('users.assignRayon');
-});
-
-Route::middleware(['auth', 'mustChangePassword', 'globalOperator'])->group(function () {
-    Route::post('/rayon/switch', RayonSwitchController::class)->name('rayon.switch');
-});
 
 Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -44,6 +37,9 @@ Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(functio
     Route::resource('students', StudentController::class)->only(['index']);
     Route::resource('schedules', ScheduleController::class)->only(['index']);
     Route::get('/schedules/{schedule}/download', [ScheduleController::class, 'download'])->name('schedules.download');
+    Route::get('/schedules/{schedule}/preview', [ScheduleController::class, 'preview'])->name('schedules.preview');
+    Route::get('/schedules/{schedule}/file', [ScheduleController::class, 'stream'])->name('schedules.file');
+    Route::get('/uang-kas', [CashTransactionController::class, 'index'])->name('cash.index');
     Route::resource('duties', DutyScheduleController::class)->only(['index']);
     Route::get('/piket-rayon', [DutyScheduleController::class, 'rayon'])->name('duties.rayon');
     Route::get('/piket-toilet', [DutyScheduleController::class, 'toilet'])->name('duties.toilet');
@@ -56,22 +52,17 @@ Route::middleware(['auth', 'mustChangePassword', 'resolveRayon'])->group(functio
 });
 
 Route::middleware(['auth', 'admin', 'mustChangePassword', 'resolveRayon'])->group(function () {
-    Route::post('/users', [UserController::class, 'store'])->name('users.store');
-    Route::get('/users/student-search', [UserController::class, 'studentSearch'])->name('users.studentSearch');
-    Route::get('/users', [UserController::class, 'index'])->name('users.index');
-    Route::get('/users/kelompok/{rayonGroup}', [UserController::class, 'group'])->name('users.group');
-    Route::get('/users/rayon/{rayon}', [UserController::class, 'rayon'])->name('users.rayon');
-    Route::post('/users/rayon/{rayon}/students', [UserController::class, 'storeRayonStudentAccount'])->name('users.rayon.storeStudent');
-    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-    Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.resetPassword');
-    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggleStatus');
-
     Route::post('/students/{student}/reset-password', [StudentController::class, 'resetPassword'])->name('students.resetPassword');
     Route::post('/students/{student}/account', [StudentController::class, 'storeAccount'])->name('students.accounts.store');
     Route::post('/students/{student}/account/toggle-status', [StudentController::class, 'toggleAccountStatus'])->name('students.accounts.toggle');
     Route::post('/students/accounts/generate', [StudentController::class, 'generateAccounts'])->name('students.accounts.generate');
     Route::resource('students', StudentController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
     Route::resource('schedules', ScheduleController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+    Route::post('/uang-kas', [CashTransactionController::class, 'store'])->name('cash.store');
+    Route::get('/uang-kas/create', [CashTransactionController::class, 'create'])->name('cash.create');
+    Route::get('/uang-kas/{cashTransaction}/edit', [CashTransactionController::class, 'edit'])->name('cash.edit');
+    Route::put('/uang-kas/{cashTransaction}', [CashTransactionController::class, 'update'])->name('cash.update');
+    Route::delete('/uang-kas/{cashTransaction}', [CashTransactionController::class, 'destroy'])->name('cash.destroy');
 
     Route::post('/duties/toilet/file', [DutyScheduleController::class, 'uploadToilet'])->name('duties.toilet.upload');
     Route::post('/duties/rayon/file', [DutyScheduleController::class, 'uploadRayon'])->name('duties.rayon.upload');

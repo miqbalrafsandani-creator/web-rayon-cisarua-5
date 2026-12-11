@@ -3,16 +3,16 @@
 @section('content')
 <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-        <p class="eyebrow">{{ $isGlobalDashboard ? 'Ringkasan Global' : 'Ringkasan Rayon' }}</p>
+        <p class="eyebrow">Ringkasan Rayon</p>
         <h1 class="page-title mt-1">Dashboard</h1>
-        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. {{ $personalStudent ? 'Berikut ringkasan rayon dan jadwal piketmu hari ini.' : 'Berikut gambaran '.($isGlobalDashboard ? 'seluruh rayon' : 'rayon').' hari ini.' }}</p>
+        <p class="page-subtitle">Halo, {{ auth()->user()->name }}. {{ $personalStudent ? 'Berikut ringkasan rayon dan jadwal piketmu hari ini.' : 'Berikut gambaran rayon hari ini.' }}</p>
     </div>
     <div class="flex flex-col items-start gap-2 sm:items-end">
         @php $activeRayon = app(\App\Support\CurrentRayon::class)->get(); @endphp
         @if ($activeRayon)
             <p class="badge badge-brand" title="{{ $activeRayon->name }}">
                 <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
-                {{ $isGlobalDashboard ? 'Konteks aktif: '.$activeRayon->name : $activeRayon->name }}
+                {{ $activeRayon->name }}
             </p>
         @endif
         <p class="flex items-center gap-2 text-sm text-muted">
@@ -30,7 +30,7 @@
                 Total Siswa
             </p>
             <p class="mt-2 text-[40px] leading-none font-semibold tracking-tight text-brand-800 tabular-nums">{{ $totalStudents }}</p>
-            <p class="mt-2 text-[13px] text-muted">siswa terdaftar di {{ $isGlobalDashboard ? 'seluruh rayon' : 'rayon' }}</p>
+            <p class="mt-2 text-[13px] text-muted">siswa terdaftar di rayon</p>
             @php $totalForBar = $totalStudents ?: 1; @endphp
             <p class="mt-4 text-[11px] tracking-wide text-muted uppercase">Komposisi per tingkat</p>
             <div class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-brand-50" aria-hidden="true">
@@ -78,7 +78,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <div>
             <h2 class="card-title">Kehadiran Hari Ini</h2>
-            <p class="card-subtitle">{{ $isGlobalDashboard ? 'Seluruh rayon • ' : '' }}Ringkasan untuk {{ now()->locale('id')->translatedFormat('l, d F Y') }}</p>
+            <p class="card-subtitle">Ringkasan untuk {{ now()->locale('id')->translatedFormat('l, d F Y') }}</p>
         </div>
         <a href="{{ route('attendances.index') }}" class="link-primary shrink-0">Buka Kehadiran</a>
     </div>

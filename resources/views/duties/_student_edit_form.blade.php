@@ -12,8 +12,13 @@
         @include('duties._student_picker')
     </div>
     <div>
-        <label class="field-label">Keterangan (opsional)</label>
-        <textarea name="notes" rows="4" placeholder="Informasi tambahan untuk jadwal piket ini..." class="field">{{ old('notes', $duty->notes) }}</textarea>
+        <label class="field-label">Tugas Piket</label>
+        <select name="duty_task" required class="field">
+            <option value="">Pilih tugas piket</option>
+            @foreach (\App\Models\DutySchedule::TASKS as $task)
+                <option value="{{ $task }}" @selected(old('duty_task', $duty->duty_task ?: (in_array($duty->notes, \App\Models\DutySchedule::TASKS, true) ? $duty->notes : null)) === $task)>{{ $task }}</option>
+            @endforeach
+        </select>
     </div>
     <div class="border-t border-line pt-5">
         <h3 class="card-title">Status Pelaksanaan Piket</h3>

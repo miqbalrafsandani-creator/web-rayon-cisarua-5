@@ -19,50 +19,7 @@
                     </span>
                 </a>
                 @php $activeRayon = app(\App\Support\CurrentRayon::class)->get(); @endphp
-                @if (auth()->user()?->isGlobalOperator())
-                    @php
-                        $switchableGroups = \App\Models\RayonGroup::query()
-                            ->whereHas('rayons', fn ($query) => $query->where('is_active', true))
-                            ->with(['rayons' => function ($query) {
-                                $query->where('is_active', true)->orderByRaw('LENGTH(name) ASC, name ASC');
-                            }])
-                            ->orderBy('name')
-                            ->get(['id', 'name']);
-                        $ungroupedRayons = \App\Models\Rayon::query()
-                            ->where('is_active', true)
-                            ->whereNull('rayon_group_id')
-                            ->orderByRaw('LENGTH(name) ASC, name ASC')
-                            ->get(['id', 'name']);
-                    @endphp
-                    @if ($switchableGroups->isNotEmpty() || $ungroupedRayons->isNotEmpty())
-                        <form method="POST" action="{{ route('rayon.switch') }}" class="mt-3">
-                            @csrf
-                            <label for="active-rayon" class="field-label">Rayon Aktif</label>
-                            <div class="flex gap-2">
-                                <select id="active-rayon" name="rayon_id" class="field flex-1">
-                                    @foreach ($switchableGroups as $switchableGroup)
-                                        <optgroup label="{{ $switchableGroup->name }}">
-                                            @foreach ($switchableGroup->rayons as $rayonOption)
-                                                <option value="{{ $rayonOption->id }}" @selected($activeRayon?->id === $rayonOption->id)>{{ $rayonOption->name }}</option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endforeach
-                                    @if ($ungroupedRayons->isNotEmpty())
-                                        <optgroup label="Rayon Lainnya">
-                                            @foreach ($ungroupedRayons as $rayonOption)
-                                                <option value="{{ $rayonOption->id }}" @selected($activeRayon?->id === $rayonOption->id)>{{ $rayonOption->name }}</option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endif
-                                </select>
-                                <button type="submit" class="btn btn-primary btn-sm shrink-0" title="Ganti rayon aktif">
-                                    <i data-lucide="check" class="h-4 w-4"></i>
-                                    <span class="sr-only">Ganti rayon aktif</span>
-                                </button>
-                            </div>
-                        </form>
-                    @endif
-                @elseif ($activeRayon)
+                @if ($activeRayon)
                     <p class="badge badge-brand mt-3 max-w-full" title="{{ $activeRayon->name }}">
                         <i data-lucide="map-pin" class="h-3.5 w-3.5 shrink-0"></i>
                         <span class="truncate">{{ $activeRayon->name }}</span>
@@ -84,6 +41,7 @@
                         ['label' => 'Jadwal Pelajaran', 'icon' => 'calendar-days', 'route' => 'schedules.index', 'active' => request()->routeIs('schedules.*')],
                         ['label' => 'Piket Rayon', 'icon' => 'building-2', 'route' => 'duties.rayon', 'active' => request()->routeIs('duties.rayon') || (request()->routeIs('duties.*') && $dutyType !== 'toilet' && ! request()->routeIs('duties.toilet'))],
                         ['label' => 'Piket Toilet', 'icon' => 'droplets', 'route' => 'duties.toilet', 'active' => request()->routeIs('duties.toilet') || (request()->routeIs('duties.*') && $dutyType === 'toilet')],
+                        ['label' => 'Uang Kas', 'icon' => 'wallet', 'route' => 'cash.index', 'active' => request()->routeIs('cash.*')],
                         ['label' => 'Informasi', 'icon' => 'megaphone', 'route' => 'events.index', 'active' => request()->routeIs('events.*')],
                     ];
 
@@ -95,13 +53,6 @@
                         $navItems[] = ['label' => 'Profil Saya', 'icon' => 'user-round', 'route' => 'profile.show', 'active' => request()->routeIs('profile.*')];
                     }
 
-                    if (auth()->user()?->isSuperAdmin()) {
-                        $navItems[] = ['label' => 'Kelola Rayon', 'icon' => 'map', 'route' => 'rayons.index', 'active' => request()->routeIs('rayons.*')];
-                    }
-
-                    if (auth()->user()?->canManageRayon()) {
-                        $navItems[] = ['label' => 'Kelola Akun', 'icon' => 'users', 'route' => 'users.index', 'active' => request()->routeIs('users.*')];
-                    }
                 @endphp
 
                 <p class="nav-section-label hidden md:block">Menu Utama</p>
@@ -128,7 +79,7 @@
                     </span>
                     <span class="hidden min-w-0 leading-tight sm:block md:block">
                         <span class="block truncate text-sm font-semibold text-ink">{{ auth()->user()->name }}</span>
-                        <span class="block text-xs text-muted">{{ match (auth()->user()->role) { 'super_admin' => 'Super Admin', 'central_admin' => 'Admin Pusat', 'admin' => 'Admin rayon', default => 'Siswa' } }}</span>
+                        <span class="block text-xs text-muted">{{ match (auth()->user()->role) { 'admin' => 'Admin', default => 'Siswa' } }}</span>
                     </span>
                 </div>
 

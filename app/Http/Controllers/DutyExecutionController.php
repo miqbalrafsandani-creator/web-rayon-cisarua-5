@@ -222,7 +222,7 @@ class DutyExecutionController extends Controller
     {
         $rayon = app(CurrentRayon::class)->get();
 
-        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
 
         return $rayon;
     }

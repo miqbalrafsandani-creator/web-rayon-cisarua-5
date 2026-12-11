@@ -7,6 +7,7 @@ use App\Models\DutySchedule;
 use App\Models\Rayon;
 use App\Models\Student;
 use App\Support\CurrentRayon;
+use App\Support\XlsxWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -23,7 +24,6 @@ class DutyScheduleController extends Controller
     {
         $duties = DutySchedule::query()
             ->forRayon($this->currentRayon()->id)
-            ->withCount('downloads')
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->type))
             ->when($request->filled('day'), fn ($query) => $query->where('day', $request->day))
             ->orderByDesc('duty_date')
@@ -137,7 +137,6 @@ class DutyScheduleController extends Controller
 
         $fileDuties = DutySchedule::query()
             ->forRayon($rayonId)
-            ->withCount('downloads')
             ->where('type', $type)
             ->whereNotNull('file_path')
             ->latest()
@@ -190,7 +189,7 @@ class DutyScheduleController extends Controller
             ? $this->occurrenceDateForDay($selectedDay)
             : $this->selectedDate($request, Carbon::yesterday()->locale('id'));
 
-        $personalId = $request->user()->canManageRayon() ? null : ($request->user()->student?->id ?? $request->user()->siswa_id ?? -1);
+        $personalId = $request->user()->isAdmin() ? null : ($request->user()->student?->id ?? $request->user()->siswa_id ?? -1);
 
         $rangeStart = $recapDate->copy()->startOfDay();
         $rangeEnd = $rangeStart->copy();
@@ -239,6 +238,7 @@ class DutyScheduleController extends Controller
                 'type' => $type,
                 'status' => $execution->status,
                 'notes' => $execution->notes,
+                'duty_task' => $execution->dutySchedule?->duty_task,
             ];
         }
 
@@ -283,6 +283,7 @@ class DutyScheduleController extends Controller
                     'type' => $type,
                     'status' => 'Belum Piket',
                     'notes' => $schedule->notes,
+                    'duty_task' => $schedule->duty_task,
                 ];
             }
         }
@@ -388,7 +389,7 @@ class DutyScheduleController extends Controller
             ->forRayon($rayonId)
             ->where('type', $type)
             ->whereDate('execution_date', $date)
-            ->with(['student', 'recordedBy'])
+            ->with(['student', 'recordedBy', 'dutySchedule'])
             ->orderBy('id')
             ->get();
 
@@ -408,7 +409,7 @@ class DutyScheduleController extends Controller
                 $execution->student?->rombel ?? '-',
                 ucfirst($type),
                 $execution->status,
-                $execution->notes ?? '',
+                $execution->dutySchedule?->duty_task ?? ($execution->dutySchedule?->notes ?? $execution->notes ?? ''),
                 $execution->recordedBy?->name ?? '',
             ];
         }
@@ -443,22 +444,19 @@ class DutyScheduleController extends Controller
                 $schedule->student?->rombel ?? $schedule->rombel ?? '-',
                 ucfirst($type),
                 'Belum Piket',
-                $schedule->notes ?? '',
+                $schedule->duty_task ?? ($schedule->notes ?? ''),
                 '',
             ];
         }
 
-        return response()->streamDownload(function () use ($rows) {
-            $output = fopen('php://output', 'w');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Tanggal', 'Nama Siswa', 'NIS', 'Kelas', 'Jurusan', 'Rombel', 'Jenis Piket', 'Status Pelaksanaan', 'Keterangan', 'Diinput Oleh']);
+        $content = XlsxWriter::content(
+            ['Tanggal', 'Nama Siswa', 'NIS', 'Kelas', 'Jurusan', 'Rombel', 'Jenis Piket', 'Status Pelaksanaan', 'Tugas Piket', 'Diinput Oleh'],
+            $rows,
+        );
 
-            foreach ($rows as $row) {
-                fputcsv($output, $row);
-            }
-
-            fclose($output);
-        }, 'riwayat-piket-'.$type.'-'.$date->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(function () use ($content) {
+            fwrite(fopen('php://output', 'w'), $content);
+        }, 'riwayat-piket-'.$type.'-'.$date->format('Y-m-d').'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private function selectedDate(Request $request, ?Carbon $default = null): Carbon
@@ -552,8 +550,14 @@ class DutyScheduleController extends Controller
             'rombel' => ['required', 'string', 'max:50'],
             'members' => ['required', 'string'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duty_task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'tugas_piket' => ['nullable', Rule::in(DutySchedule::TASKS)],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $data['duty_task'] = $this->resolveDutyTask($data);
+        unset($data['task'], $data['tugas_piket']);
 
         if (empty($data['day'])) {
             $data['day'] = ! empty($data['duty_date'])
@@ -594,8 +598,6 @@ class DutyScheduleController extends Controller
 
         abort_unless($duty->file_path && Storage::disk('local')->exists($duty->file_path), 404);
 
-        $duty->downloads()->firstOrCreate(['user_id' => $request->user()->id]);
-
         return Storage::disk('local')->download($duty->file_path, $duty->file_name);
     }
 
@@ -635,8 +637,14 @@ class DutyScheduleController extends Controller
             'rombel' => ['required', 'string', 'max:50'],
             'members' => ['required', 'string'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duty_task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'tugas_piket' => ['nullable', Rule::in(DutySchedule::TASKS)],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $data['duty_task'] = $this->resolveDutyTask($data, $duty->duty_task);
+        unset($data['task'], $data['tugas_piket']);
 
         if (empty($data['day'])) {
             $data['day'] = ! empty($data['duty_date'])
@@ -658,23 +666,34 @@ class DutyScheduleController extends Controller
             'student_id' => ['required', 'integer', Rule::exists('students', 'id')->where('rayon_id', $rayonId)],
             'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duty_task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'tugas_piket' => ['nullable', Rule::in(DutySchedule::TASKS)],
             'is_active' => ['nullable', 'boolean'],
             'execution_status' => ['nullable', Rule::in(DutyExecution::STATUSES)],
             'execution_date' => ['nullable', 'date'],
             'execution_notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $dutyTask = $this->resolveDutyTask($data, $duty->duty_task ?: (in_array($duty->notes, DutySchedule::TASKS, true) ? $duty->notes : null));
+        // The student edit form no longer submits a notes field; only
+        // overwrite the legacy note when the request actually sends one.
+        $legacyNotes = ! $request->exists('notes')
+            ? $duty->notes
+            : (isset($data['notes']) && ! in_array($data['notes'], DutySchedule::TASKS, true) ? $data['notes'] : null);
+
         $student = Student::query()->forRayon($rayonId)->findOrFail($data['student_id']);
 
         $redirectDate = $this->occurrenceDateForDay($data['day'])->format('Y-m-d');
 
-        DB::transaction(function () use ($duty, $data, $student, $request, $rayonId, &$redirectDate) {
+        DB::transaction(function () use ($duty, $data, $dutyTask, $legacyNotes, $student, $request, $rayonId, &$redirectDate) {
             $duty->update([
                 'student_id' => $student->id,
                 'day' => $data['day'],
                 'rombel' => $student->rombel,
                 'members' => $student->full_name,
-                'notes' => $data['notes'] ?? null,
+                'duty_task' => $dutyTask,
+                'notes' => $legacyNotes,
                 'is_active' => $request->boolean('is_active'),
             ]);
 
@@ -726,7 +745,6 @@ class DutyScheduleController extends Controller
             Storage::disk('local')->delete($duty->file_path);
         }
 
-        $duty->downloads()->delete();
         $duty->delete();
 
         return $this->redirectWithDate($request, $type, $this->scheduleRedirectDate($duty))->with('success', 'Jadwal piket berhasil dihapus.');
@@ -770,6 +788,9 @@ class DutyScheduleController extends Controller
             'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat'],
             'execution_status' => ['nullable', Rule::in(DutyExecution::STATUSES)],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'duty_task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'task' => ['nullable', Rule::in(DutySchedule::TASKS)],
+            'tugas_piket' => ['nullable', Rule::in(DutySchedule::TASKS)],
         ]);
 
         $student = Student::query()->forRayon($rayonId)->findOrFail($data['student_id']);
@@ -782,7 +803,8 @@ class DutyScheduleController extends Controller
             'duty_date' => null,
             'rombel' => $student->rombel,
             'members' => $student->full_name,
-            'notes' => $data['notes'] ?? null,
+            'notes' => isset($data['notes']) && ! in_array($data['notes'], DutySchedule::TASKS, true) ? $data['notes'] : null,
+            'duty_task' => $this->resolveDutyTask($data),
             'is_active' => true,
         ]);
 
@@ -795,7 +817,7 @@ class DutyScheduleController extends Controller
                 'type' => $type,
                 'execution_date' => $date,
                 'status' => $data['execution_status'],
-                'notes' => $data['notes'] ?? null,
+                'notes' => isset($data['notes']) && ! in_array($data['notes'], DutySchedule::TASKS, true) ? $data['notes'] : null,
                 'recorded_by' => $request->user()->id,
             ]);
         }
@@ -803,11 +825,29 @@ class DutyScheduleController extends Controller
         return $this->redirectWithDate($request, $type, $date)->with('success', 'Data siswa piket berhasil ditambahkan.');
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveDutyTask(array $data, ?string $fallback = null): ?string
+    {
+        foreach (['duty_task', 'task', 'tugas_piket'] as $key) {
+            if (! empty($data[$key]) && in_array($data[$key], DutySchedule::TASKS, true)) {
+                return $data[$key];
+            }
+        }
+
+        if (isset($data['notes']) && in_array($data['notes'], DutySchedule::TASKS, true)) {
+            return $data['notes'];
+        }
+
+        return $fallback;
+    }
+
     private function currentRayon(): Rayon
     {
         $rayon = app(CurrentRayon::class)->get();
 
-        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi Super Admin.');
+        abort_if($rayon === null, 403, 'Rayon aktif tidak tersedia untuk akun Anda. Hubungi pengelola teknis.');
 
         return $rayon;
     }
